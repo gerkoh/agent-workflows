@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "description": "Third-party skills I use, grouped by where they work. Each group is a `just install <group>` target.",
+  "global-skills": [
+    {
+      "name": "socratic-tutor",
+      "source": "janestreet/agent_skills",
+      "install": "npx skills add janestreet/agent_skills --skill socratic-tutor",
+      "role": "Teach by questioning instead of handing over answers."
+    }
+  ]
+}
