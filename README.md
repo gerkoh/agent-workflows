@@ -24,6 +24,8 @@ Third-party skills I rely on, grouped by where they work. They are listed in [`m
 | Skill | By | Why I use it |
 |---|---|---|
 | [`socratic-tutor`](https://github.com/janestreet/agent_skills) | Jane Street | Teaches by asking questions instead of handing over answers, so I actually learn the concept. |
+| [`extract-taste`](https://github.com/ibelick/skills/tree/main/skills/extract-taste) | ibelick | Turns a website, image or app into a canvas of its colours, fonts and type in real code, so I can build in that style. |
+| [`no-comments`](https://github.com/cursor/plugins/tree/main/pstack/skills/no-comments) | Cursor | Strips comments that only restate the code, and turns comments that state a rule into a test or type check instead. |
 
 ```bash
 just install global-skills          # pick which to install

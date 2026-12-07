@@ -7,6 +7,18 @@
       "source": "janestreet/agent_skills",
       "install": "npx skills add janestreet/agent_skills --skill socratic-tutor",
       "role": "Teach by questioning instead of handing over answers."
+    },
+    {
+      "name": "extract-taste",
+      "source": "ibelick/skills",
+      "install": "npx skills add ibelick/skills --skill extract-taste",
+      "role": "Turn a visual reference into a canvas of its taste in real code."
+    },
+    {
+      "name": "no-comments",
+      "source": "cursor/plugins",
+      "install": "npx skills add cursor/plugins --skill no-comments",
+      "role": "Strip needless code comments and turn stated constraints into checks."
     }
   ]
 }
