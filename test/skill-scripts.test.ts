@@ -91,6 +91,11 @@ describe("skill scripts", () => {
     for (const line of narrow) expect(columns(line), line).toBeLessThanOrEqual(56);
     expect(narrow.join(" ")).toMatch(/7d .* 75%/);
 
+    // A pane narrower than one piece (e.g. a long hostname): the piece is cut to fit.
+    const tiny = await render("20");
+    for (const line of tiny) expect(columns(line), line).toBeLessThanOrEqual(16);
+    expect(tiny.join(" ")).toContain("…");
+
     // Wide pane: where you are, then every stat on one line.
     expect(await render("200")).toHaveLength(2);
   });

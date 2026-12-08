@@ -110,6 +110,18 @@ for piece in "${pieces[@]}"; do
     continue
   fi
   w=$(visible "$piece")
+  # A piece wider than the whole pane (say, a very long hostname) can't wrap, so cut it
+  # to fit and end it with …; it loses its colours, which only happens in this rare case.
+  if [ "$w" -gt "$width" ]; then
+    plain=$(printf '%b' "$piece" | sed $'s/\033\\[[0-9;]*m//g')
+    keep=$((width - 1))
+    while :; do
+      piece="$(LC_ALL=en_US.UTF-8; printf '%s' "${plain:0:keep}")…"
+      w=$(visible "$piece")
+      [ "$w" -le "$width" ] && break
+      keep=$((keep - 1))   # emoji take two columns, so trim until it really fits
+    done
+  fi
   if [ -n "$line" ] && [ $((used + 1 + w)) -gt "$width" ]; then
     printf '%b\n' "$line"
     line=$piece used=$w
