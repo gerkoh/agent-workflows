@@ -46,5 +46,19 @@
       "install": "curl -fsSL https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/examples/extensions/tools.ts -o ~/.pi/agent/extensions/tools.ts",
       "role": "Interactive /tools TUI selector with per-branch session persistence."
     }
+  ],
+  "rex": [
+    {
+      "name": "rex-config",
+      "source": "gerkoh/agent-workflows",
+      "install": "just _install-rex-config",
+      "role": "Rex keybindings: ctrl+b prefix for splits, resize, zoom and reload."
+    },
+    {
+      "name": "rex-skill",
+      "source": "rex CLI",
+      "install": "rex skill setup",
+      "role": "Teach the agents installed here to use Rex, with a session-start hook."
+    }
   ]
 }

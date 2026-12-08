@@ -79,3 +79,11 @@ just install pi --all    # install all three
 ```
 
 To work on `command-gate`: `npm install`, then `npm run check` to typecheck and run the tests.
+
+## Rex
+
+My [Rex](https://www.superlogical.com/rex) config, [`rex/init.lua`](./rex/init.lua), adds a tmux-style `ctrl+b` prefix on top of Rex's own `cmd` shortcuts: split, resize, zoom, reload and a repeat mode. [`rex/README.md`](./rex/README.md) lists every binding.
+
+```bash
+just install rex    # install the agents first: rex-skill sets Rex up in the agents it finds
+```

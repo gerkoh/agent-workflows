@@ -1,8 +1,10 @@
 # Agent Workflows. `just` lists the recipes. Needs jq.
+# Add --all to any group to install everything in it, no page.
+# Install in this order: Rex sets itself up in the agents it finds, so install the agents first.
 #
-#   just install global-skills          pick which third-party skills to install
-#   just install global-skills --all    install them all, no page
-#   just install pi                     pick Pi packages, including this repo's command-gate
+#   1. Skills    just install global-skills    pick which third-party skills to install
+#   2. Agents    just install pi               pick Pi packages, including this repo's command-gate
+#   3. Rex       just install rex              install rex/init.lua and set up Rex in your agents
 
 set positional-arguments
 
@@ -10,7 +12,7 @@ set positional-arguments
 default:
     @just --justfile '{{justfile()}}' --list
 
-# Install a group: `just install global-skills` (add --all to skip the page) or `just install pi`
+# Install a group: `just install global-skills`, `just install pi` or `just install rex` (add --all to skip the page)
 install group *flags:
     #!/usr/bin/env bash
     set -euo pipefail -o noglob
@@ -21,7 +23,7 @@ install group *flags:
         case $f in --all) all=1 ;; *) echo "Unknown option $f (only --all)" >&2; exit 1 ;; esac
     done
     if ! jq -e --arg g "$group" '.[$g] | type == "array"' "$manifest" >/dev/null; then
-        echo "Unknown group '$group'. Try: just install global-skills, just install pi" >&2
+        echo "Unknown group '$group'. Try: just install global-skills, just install pi, just install rex" >&2
         exit 1
     fi
 
@@ -105,3 +107,23 @@ _register-command-gate:
         jq -n --arg r "$repo" '{packages: [$r]}' >"$settings"
     fi
     echo "Registered $repo in $settings (run /reload in Pi)"
+
+# Run by the rex-config item in `just install rex`: copy rex/init.lua to ~/.config/rex/init.lua, backing up a different one
+[private]
+_install-rex-config:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src='{{justfile_directory()}}/rex/init.lua'
+    dest="${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua"
+    if [[ -e $dest ]] && cmp -s "$src" "$dest"; then
+        echo "Already up to date: $dest"
+        exit 0
+    fi
+    if [[ -e $dest ]]; then
+        backup="$dest.bak.$(date +%Y%m%d-%H%M%S)"
+        cp "$dest" "$backup"
+        echo "Backed up $dest to $backup"
+    fi
+    mkdir -p "$(dirname "$dest")"
+    cp "$src" "$dest"
+    echo "Installed $dest (reload in Rex with ctrl+b then r)"
