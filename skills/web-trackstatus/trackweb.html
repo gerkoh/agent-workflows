@@ -1,0 +1,519 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<style>
+:root { --bg:#fff; --fg:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --head:#f5f5f7; --card:#fff; --grid:#d8d8de;
+  --todo:#8e8e93; --prog:#0a63c9; --review:#b25000; --done:#1e7d32; --skip:#a1a1a6; --prop:#7d3cc8; --hi:#e0a800; }
+@media (prefers-color-scheme: dark) { :root { --bg:#14161b; --fg:#ececf0; --muted:#9a9aa0; --line:#33363d;
+  --head:#20232a; --card:#1c1f26; --grid:#2a2d35; --prog:#5aa2ff; --review:#ff9f40; --done:#5ccf6a; --prop:#b48cff; --hi:#ffd257; } }
+* { box-sizing:border-box; }
+html, body { height:100%; }
+body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, sans-serif; margin:0;
+  display:flex; flex-direction:column; }
+header { display:flex; gap:16px; align-items:center; padding:8px 16px; border-bottom:1px solid var(--line); }
+.tab { background:none; border:0; color:var(--muted); font:inherit; padding:4px 2px; cursor:pointer;
+  border-bottom:2px solid transparent; }
+.tab.on { color:var(--fg); border-color:var(--prog); }
+#bar { margin-left:auto; color:var(--muted); font-size:13px; display:flex; gap:8px; align-items:center; }
+#dot { width:8px; height:8px; border-radius:50%; background:var(--done); }
+#dot.off { background:var(--review); }
+#err { color:var(--review); font-size:13px; }
+main { flex:1; min-height:0; }
+main[hidden] { display:none; }
+
+/* Tracker */
+#tracker-view { overflow:auto; }
+#doc { max-width:1200px; margin:0 auto; padding:16px; }
+table { border-collapse:collapse; width:100%; margin:12px 0; }
+th, td { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; }
+th { background:var(--head); }
+td.st { font-weight:600; white-space:nowrap; }
+.s-todo{color:var(--todo)} .s-inprogress{color:var(--prog)} .s-awaitingreview{color:var(--review)}
+.s-done{color:var(--done)} .s-skipped{color:var(--skip);text-decoration:line-through} .s-proposed{color:var(--prop)}
+tr.changed, .node.changed { animation: flash 2s ease-out; }
+@keyframes flash { from { box-shadow:0 0 0 3px var(--hi); background-color: rgba(255,200,0,.3); } to { box-shadow:none; } }
+img, video { max-width:100%; max-height:480px; border:1px solid var(--line); border-radius:6px; }
+td img, td video { max-height:160px; }
+#doc li img, #doc li video { max-height:220px; max-width:48%; margin:4px 8px 4px 0; vertical-align:top; }
+code, pre { background:var(--head); border-radius:4px; padding:1px 4px; }
+pre { padding:10px; overflow:auto; }
+
+/* Canvas */
+#canvas-view { position:relative; overflow:hidden; background:var(--bg);
+  background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px); touch-action:none; cursor:grab; }
+#canvas-view.panning { cursor:grabbing; }
+#world { position:absolute; left:0; top:0; transform-origin:0 0; }
+#edges { position:absolute; left:0; top:0; width:1px; height:1px; overflow:visible; }
+#edges path.line { fill:none; stroke:var(--muted); stroke-width:1.5; }
+#edges path.hit { fill:none; stroke:transparent; stroke-width:12; cursor:pointer; }
+#edges path.line.on { stroke:var(--hi); stroke-width:2.5; }
+#edges path.line.sel { stroke:var(--prog); stroke-width:3; }
+#edges path.line.dim { opacity:.2; }
+#edges path.temp { fill:none; stroke:var(--prog); stroke-width:2; stroke-dasharray:6 4; }
+.elabel { position:absolute; transform:translate(-50%,-50%); font:11px ui-monospace, monospace; color:var(--muted);
+  background:var(--bg); padding:0 4px; border-radius:3px; white-space:nowrap; cursor:pointer; }
+.elabel.on { color:var(--hi); } .elabel.dim { opacity:.25; } .elabel.sel { color:var(--prog); outline:1px solid var(--prog); }
+.elabel input { font:inherit; width:140px; }
+.node { position:absolute; width:240px; background:var(--card); border:1px solid var(--line); border-top:3px solid var(--k);
+  border-radius:8px; padding:8px 10px 6px; box-shadow:0 2px 8px rgba(0,0,0,.15); cursor:move; user-select:none; }
+.node.dim { opacity:.3; } .node.on { box-shadow:0 0 0 2px var(--hi); }
+.node .kind { font:600 10px ui-monospace, monospace; letter-spacing:.06em; color:var(--k); text-transform:uppercase; }
+.node .title { font-weight:600; }
+.node .sum { color:var(--muted); font-size:13px; }
+.node .row { display:flex; gap:8px; align-items:center; margin-top:4px; font-size:12px; }
+.node .badge { font-weight:600; }
+.node button.det { background:none; border:0; padding:0; color:var(--k); font:inherit; cursor:pointer; }
+.node .details { margin-top:6px; border-top:1px solid var(--line); padding-top:6px; font-size:13px; cursor:auto;
+  user-select:text; }
+.node .details img, .node .details video { max-height:none; }
+.node .handle { position:absolute; right:-7px; top:50%; width:12px; height:12px; margin-top:-6px; border-radius:50%;
+  background:var(--card); border:2px solid var(--k); cursor:crosshair; }
+.node form { display:grid; gap:4px; cursor:auto; }
+.node form input, .node form textarea, .node form select { font:inherit; font-size:13px; width:100%;
+  background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:3px 5px; }
+.node form textarea { min-height:90px; font-family:ui-monospace, monospace; font-size:12px; }
+.node form .hint { color:var(--muted); font-size:11px; }
+.tools { position:absolute; left:12px; top:12px; display:flex; gap:6px; align-items:center; z-index:5; flex-wrap:wrap; }
+.tools button, .tools span { background:var(--card); color:var(--fg); border:1px solid var(--line); border-radius:6px;
+  font:inherit; font-size:14px; padding:4px 10px; cursor:pointer; }
+.tools span { cursor:default; color:var(--muted); min-width:56px; text-align:center; }
+.hints { position:absolute; left:12px; bottom:10px; display:flex; gap:8px; flex-wrap:wrap; z-index:5;
+  color:var(--muted); font-size:12px; pointer-events:none; }
+.hints span { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:2px 8px; }
+#canvas-view:fullscreen { width:100vw; height:100vh; }
+</style></head><body>
+<header>
+  <button class="tab" data-tab="tracker">Tracker</button>
+  <button class="tab" data-tab="canvas">Canvas</button>
+  <span id="err"></span>
+  <div id="bar"><span id="dot"></span><span id="when">connecting...</span></div>
+</header>
+<main id="tracker-view"><div id="doc"></div></main>
+<main id="canvas-view" hidden>
+  <div class="tools">
+    <button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">&minus;</button><span id="zoom">100%</span>
+    <button id="fit">Fit</button><button id="expand">Expand all</button>
+    <button id="relayout">Reset layout</button><button id="add">Add box</button><button id="full">Full screen</button>
+  </div>
+  <div id="world"><svg id="edges"></svg><div id="labels"></div></div>
+  <div class="hints"><span>Drag background to pan</span><span>Scroll or pinch to zoom</span>
+    <span>Click a box to select and trace it</span><span>Double-click a box to edit, empty space to add</span>
+    <span>Drag the right dot onto a box to connect</span><span>Select a box or arrow, then Delete</span></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const VIDEO = /\.(mp4|webm|mov|m4v)(\?|$)/i;
+const STATUSES = ['', 'proposed', 'todo', 'in progress', 'AWAITING REVIEW', 'done', 'skipped'];
+const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+const statusClass = s => 's-' + String(s).toLowerCase().replace(/[^a-z]/g, '');
+
+// ---------- Tabs ----------
+function showTab(t) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $('#tracker-view').hidden = t !== 'tracker';
+  $('#canvas-view').hidden = t !== 'canvas';
+  history.replaceState(null, '', '#' + t);
+  if (t === 'canvas') renderCanvas();
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+// ---------- Shared: media inside rendered markdown ----------
+function decorate(root) {
+  root.querySelectorAll('img').forEach(img => {
+    const src = img.getAttribute('src');
+    if (VIDEO.test(src)) {   // markdown image syntax pointing at a video becomes a player
+      const v = document.createElement('video');
+      v.src = src; v.controls = true; v.preload = 'metadata'; v.title = img.alt;
+      img.replaceWith(v);
+    } else {
+      const a = document.createElement('a'); a.href = src; a.target = '_blank';
+      img.replaceWith(a); a.appendChild(img);
+    }
+  });
+}
+
+// ---------- Tracker: patch only what changed ----------
+let firstTracker = true;
+function renderTracker(md) {
+  const doc = $('#doc');
+  const fresh = document.createElement('div');
+  fresh.innerHTML = marked.parse(md, { breaks: true });   // keep the tracker's line breaks
+  decorate(fresh);
+  fresh.querySelectorAll('table').forEach(t => {           // colour the status column
+    const si = [...t.querySelectorAll('th')].map(h => h.textContent.trim().toLowerCase()).indexOf('status');
+    if (si >= 0) t.querySelectorAll('tbody tr').forEach(tr => {
+      const c = tr.cells[si]; if (c) c.classList.add('st', statusClass(c.textContent.trim()));
+    });
+  });
+  const videos = new Map([...doc.querySelectorAll('video')].map(v => [v.getAttribute('src'), v]));
+  morph(doc, fresh, videos);
+  firstTracker = false;
+}
+function morph(live, next, videos) {
+  const want = [...next.childNodes];                         // copy: appending moves nodes out of `next`
+  want.forEach((n, i) => {
+    const o = live.childNodes[i];                            // read live: earlier steps may shift it
+    if (o && o.isEqualNode(n)) return;                       // unchanged: keep the live node
+    if (n.nodeName === 'VIDEO' && videos.has(n.getAttribute('src'))) {
+      n = videos.get(n.getAttribute('src'));                // same video: keep it playing
+    } else if (o && o.nodeType === 1 && n.nodeType === 1 && o.nodeName === n.nodeName
+               && !['VIDEO', 'IMG'].includes(n.nodeName)) {
+      [...o.attributes].forEach(a => n.hasAttribute(a.name) || o.removeAttribute(a.name));
+      [...n.attributes].forEach(a => o.setAttribute(a.name, a.value));
+      morph(o, n, videos);                                   // same element type: patch inside it
+      flashRow(o);
+      return;
+    }
+    if (o) live.replaceChild(n, o); else live.appendChild(n);
+    flashRow(n);
+  });
+  [...live.childNodes].slice(want.length).forEach(x => x.remove());
+}
+function flashRow(node) {
+  const tr = node.nodeType === 1 ? node.closest('tr') : null;
+  if (firstTracker || !tr || !tr.closest('tbody')) return;
+  tr.classList.remove('changed'); void tr.offsetWidth; tr.classList.add('changed');
+}
+document.addEventListener('animationend', e => e.target.classList.remove('changed'));
+
+// ---------- Canvas state ----------
+const cv = $('#canvas-view'), world = $('#world'), svg = $('#edges'), labels = $('#labels');
+let canvas = { nodes: [], edges: [] };
+const els = new Map();                     // node id -> element
+const view = Object.assign({ s: 1, x: 40, y: 60, loaded: false }, store.get('tw-view') || {});
+if (store.get('tw-view')) view.loaded = true;
+const expanded = new Set(store.get('tw-expanded') || []);
+let trace = null, selEdge = null, editing = null, editingEdge = null, drag = null, firstCanvas = true;
+const edgeKey = e => e.id || `${e.from}>${e.to}`;
+const kindColour = k => { let h = 0; for (const c of String(k || '')) h = (h * 31 + c.charCodeAt(0)) % 360;
+                          return k ? `hsl(${h} 65% 60%)` : 'var(--muted)'; };
+
+async function op(o) {
+  const r = await fetch('/api/canvas', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                          body: JSON.stringify(o) });
+  if (!r.ok) $('#err').textContent = 'Not saved: ' + await r.text();
+}
+
+// ---------- View: pan and zoom ----------
+function applyView() {
+  world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.s})`;
+  cv.style.backgroundSize = `${22 * view.s}px ${22 * view.s}px`;
+  cv.style.backgroundPosition = `${view.x}px ${view.y}px`;
+  $('#zoom').textContent = Math.round(view.s * 100) + '%';
+  store.set('tw-view', { s: view.s, x: view.x, y: view.y });
+}
+function zoomAt(f, cx, cy) {
+  const s = Math.min(3, Math.max(0.08, view.s * f)), k = s / view.s;
+  view.x = cx - (cx - view.x) * k; view.y = cy - (cy - view.y) * k; view.s = s; applyView();
+}
+const toWorld = (cx, cy) => { const r = cv.getBoundingClientRect();
+  return [(cx - r.left - view.x) / view.s, (cy - r.top - view.y) / view.s]; };
+cv.addEventListener('wheel', e => {
+  if (e.target.closest('form')) return;                      // let the editor's text box scroll
+  e.preventDefault();
+  const r = cv.getBoundingClientRect();
+  zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+$('#zin').onclick = () => zoomAt(1.25, cv.clientWidth / 2, cv.clientHeight / 2);
+$('#zout').onclick = () => zoomAt(0.8, cv.clientWidth / 2, cv.clientHeight / 2);
+function fit() {
+  if (!canvas.nodes.length) return;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const n of canvas.nodes) { const el = els.get(n.id); if (!el) continue;
+    x0 = Math.min(x0, n._x); y0 = Math.min(y0, n._y);
+    x1 = Math.max(x1, n._x + el.offsetWidth); y1 = Math.max(y1, n._y + el.offsetHeight); }
+  const pad = 60, W = cv.clientWidth, H = cv.clientHeight;
+  view.s = Math.min(1.5, (W - pad * 2) / (x1 - x0), (H - pad * 2) / (y1 - y0));
+  view.x = (W - (x1 - x0) * view.s) / 2 - x0 * view.s;
+  view.y = (H - (y1 - y0) * view.s) / 2 - y0 * view.s;
+  view.loaded = true; applyView();
+}
+$('#fit').onclick = fit;
+$('#full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : cv.requestFullscreen();
+$('#expand').onclick = () => {
+  const all = canvas.nodes.filter(n => n.details).every(n => expanded.has(n.id));
+  canvas.nodes.forEach(n => all ? expanded.delete(n.id) : n.details && expanded.add(n.id));
+  store.set('tw-expanded', [...expanded]); renderCanvas();
+};
+$('#relayout').onclick = () => {
+  const pos = autoLayout(canvas.nodes.map(n => n.id));
+  canvas.nodes.forEach(n => { [n.x, n.y] = pos[n.id]; });
+  renderCanvas(); fit(); op({ op: 'layout', positions: pos });
+};
+$('#add').onclick = () => { const [x, y] = toWorld(cv.getBoundingClientRect().left + cv.clientWidth / 2 - 120 * view.s,
+                                                    cv.getBoundingClientRect().top + cv.clientHeight / 2 - 40 * view.s);
+                            addNode(x, y); };
+
+// Columns by longest path from the sources, ignoring arrows that close a loop
+// (e.g. a status message sent back to the start); rows in file order.
+function autoLayout(ids) {
+  const out = {}, ins = {}, depth = {}, onPath = new Set();
+  canvas.nodes.forEach(n => { out[n.id] = []; ins[n.id] = 0; });
+  canvas.edges.forEach(e => { if (e.from in out && e.to in out && e.from !== e.to) { out[e.from].push(e.to); ins[e.to]++; } });
+  const visit = (id, d) => {
+    if (onPath.has(id) || depth[id] >= d) return;           // loop-closing arrow, or already deeper
+    depth[id] = d; onPath.add(id);
+    out[id].forEach(t => visit(t, d + 1));
+    onPath.delete(id);
+  };
+  canvas.nodes.filter(n => !ins[n.id]).forEach(n => visit(n.id, 0));   // start from the sources
+  canvas.nodes.forEach(n => depth[n.id] === undefined && visit(n.id, 0)); // then anything left (pure loops)
+  const rows = {}, pos = {};
+  canvas.nodes.forEach(n => { const c = depth[n.id]; rows[c] = (rows[c] || 0) + 1;
+    if (ids.includes(n.id)) pos[n.id] = [c * 330, (rows[c] - 1) * 170]; });
+  return pos;
+}
+
+// ---------- Canvas: render nodes by id, patching only what changed ----------
+function nodeHTML(n) {
+  const open = expanded.has(n.id);
+  return `<div class="kind">${esc(n.kind)}</div><div class="title">${esc(n.title || n.id)}</div>`
+    + (n.summary ? `<div class="sum">${esc(n.summary)}</div>` : '')
+    + `<div class="row">${n.status ? `<span class="badge ${statusClass(n.status)}">${esc(n.status)}</span>` : ''}`
+    + (n.details ? `<button class="det">${open ? 'Hide' : 'Details'}</button>` : '') + `</div>`
+    + (n.details && open ? `<div class="details">${marked.parse(n.details)}</div>` : '')
+    + `<span class="handle" title="Drag onto another box to connect"></span>`;
+}
+function renderCanvas() {
+  if (cv.hidden) return;
+  const missing = canvas.nodes.filter(n => n.x == null || n.y == null).map(n => n.id);
+  const auto = missing.length ? autoLayout(missing) : {};
+  const seen = new Set();
+  for (const n of canvas.nodes) {
+    seen.add(n.id);
+    let el = els.get(n.id);
+    if (!el) { el = document.createElement('div'); el.className = 'node'; el.dataset.id = n.id;
+               world.appendChild(el); els.set(n.id, el); }
+    el.style.setProperty('--k', kindColour(n.kind));
+    const key = JSON.stringify([n.title, n.kind, n.summary, n.details, n.status, expanded.has(n.id)]);
+    if (editing !== n.id && el._key !== key) {
+      const changedByOther = el._key !== undefined && !el._self;
+      el._key = key; el._self = false;
+      // Keep a playing video: move it into the new content if its source is unchanged.
+      const vids = new Map([...el.querySelectorAll('video')].map(v => [v.getAttribute('src'), v]));
+      el.innerHTML = nodeHTML(n);
+      const d = el.querySelector('.details');
+      if (d) { decorate(d); d.querySelectorAll('video').forEach(v => vids.has(v.getAttribute('src')) && v.replaceWith(vids.get(v.getAttribute('src')))); }
+      if (changedByOther && !firstCanvas) { el.classList.remove('changed'); void el.offsetWidth; el.classList.add('changed'); }
+    }
+    if (drag?.id === n.id) { n._x = drag.nx; n._y = drag.ny; }
+    else { [n._x, n._y] = n.x != null && n.y != null ? [n.x, n.y] : auto[n.id]; }
+    el.style.left = n._x + 'px'; el.style.top = n._y + 'px';
+  }
+  for (const [id, el] of els) if (!seen.has(id)) { el.remove(); els.delete(id); }
+  drawEdges();
+  firstCanvas = false;
+  if (!view.loaded && canvas.nodes.length) fit();           // first visit: frame everything
+}
+function anchor(n, el, side) {
+  const w = el.offsetWidth, h = el.offsetHeight;
+  return { r: [n._x + w, n._y + h / 2], l: [n._x, n._y + h / 2], b: [n._x + w / 2, n._y + h], t: [n._x + w / 2, n._y] }[side];
+}
+function edgePath(a, ae, b, be) {
+  let s, t, d;
+  if (b._x >= a._x + ae.offsetWidth - 20)      { s = anchor(a, ae, 'r'); t = anchor(b, be, 'l'); d = 'h'; }
+  else if (b._x + be.offsetWidth <= a._x + 20) { s = anchor(a, ae, 'l'); t = anchor(b, be, 'r'); d = 'h-'; }
+  else if (b._y >= a._y)                       { s = anchor(a, ae, 'b'); t = anchor(b, be, 't'); d = 'v'; }
+  else                                         { s = anchor(a, ae, 't'); t = anchor(b, be, 'b'); d = 'v-'; }
+  const k = Math.max(40, Math.abs(d[0] === 'h' ? t[0] - s[0] : t[1] - s[1]) / 2), sg = d.endsWith('-') ? -1 : 1;
+  const c1 = d[0] === 'h' ? [s[0] + sg * k, s[1]] : [s[0], s[1] + sg * k];
+  const c2 = d[0] === 'h' ? [t[0] - sg * k, t[1]] : [t[0], t[1] - sg * k];
+  const mid = [0.125 * s[0] + 0.375 * c1[0] + 0.375 * c2[0] + 0.125 * t[0],
+               0.125 * s[1] + 0.375 * c1[1] + 0.375 * c2[1] + 0.125 * t[1]];
+  return { d: `M${s} C${c1} ${c2} ${t}`, mid };
+}
+function traceSet() {   // everything upstream and downstream of the traced box
+  if (!trace) return null;
+  const nodes = new Set([trace]), edges = new Set();
+  for (const dir of [['from', 'to'], ['to', 'from']]) {
+    const todo = [trace], seen = new Set([trace]);
+    while (todo.length) { const id = todo.pop();
+      canvas.edges.forEach(e => { if (e[dir[0]] === id) { edges.add(edgeKey(e)); nodes.add(e[dir[1]]);
+        if (!seen.has(e[dir[1]])) { seen.add(e[dir[1]]); todo.push(e[dir[1]]); } } }); }
+  }
+  return { nodes, edges };
+}
+function drawEdges() {
+  const ts = traceSet();
+  let paths = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
+    + '<path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>';
+  const lbl = [];
+  const byId = Object.fromEntries(canvas.nodes.map(n => [n.id, n]));
+  for (const e of canvas.edges) {
+    const a = byId[e.from], b = byId[e.to], ae = els.get(e.from), be = els.get(e.to);
+    if (!a || !b || !ae || !be) continue;
+    const { d, mid } = edgePath(a, ae, b, be), k = edgeKey(e);
+    const cls = (ts ? (ts.edges.has(k) ? ' on' : ' dim') : '') + (selEdge === k ? ' sel' : '');
+    paths += `<path class="line${cls}" d="${d}" marker-end="url(#arr)"/><path class="hit" data-edge="${esc(k)}" d="${d}"/>`;
+    if (e.label) lbl.push(`<div class="elabel${cls}" data-edge="${esc(k)}" style="left:${mid[0]}px;top:${mid[1]}px">${esc(e.label)}</div>`);
+  }
+  if (drag?.connect) paths += `<path class="temp" d="M${drag.from} L${drag.to}"/>`;
+  svg.innerHTML = paths;
+  if (!editingEdge) labels.innerHTML = lbl.join('');
+  for (const [id, el] of els) { el.classList.toggle('dim', !!ts && !ts.nodes.has(id)); el.classList.toggle('on', trace === id); }
+}
+
+// ---------- Canvas: pointer interaction ----------
+cv.addEventListener('pointerdown', e => {
+  if (e.button !== 0 || e.target.closest('.tools, form, .details, input')) return;
+  const node = e.target.closest('.node'), edge = e.target.closest('[data-edge]');
+  if (e.target.classList.contains('handle')) {
+    const n = canvas.nodes.find(n => n.id === node.dataset.id);
+    drag = { connect: true, id: n.id, from: anchor(n, node, 'r'), to: toWorld(e.clientX, e.clientY) };
+  } else if (e.target.closest('button.det')) {
+    return;
+  } else if (node) {
+    const n = canvas.nodes.find(n => n.id === node.dataset.id);
+    drag = { id: n.id, sx: e.clientX, sy: e.clientY, ox: n._x, oy: n._y, nx: n._x, ny: n._y, moved: false };
+  } else if (edge) {
+    selEdge = edge.dataset.edge; trace = null; drawEdges(); return;
+  } else {
+    drag = { pan: true, sx: e.clientX, sy: e.clientY, ox: view.x, oy: view.y, moved: false };
+    cv.classList.add('panning');
+  }
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (drag.connect) { drag.to = toWorld(e.clientX, e.clientY); drawEdges(); return; }
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+  if (drag.pan) { view.x = drag.ox + dx; view.y = drag.oy + dy; applyView(); return; }
+  drag.nx = drag.ox + dx / view.s; drag.ny = drag.oy + dy / view.s;
+  const el = els.get(drag.id), n = canvas.nodes.find(n => n.id === drag.id);
+  if (n) { n._x = drag.nx; n._y = drag.ny; }
+  el.style.left = drag.nx + 'px'; el.style.top = drag.ny + 'px'; drawEdges();
+});
+cv.addEventListener('pointerup', e => {
+  const d = drag; drag = null; cv.classList.remove('panning');
+  if (!d) return;
+  if (d.connect) {
+    const hit = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.classList?.contains('node'));
+    if (hit && hit.dataset.id !== d.id) op({ op: 'add_edge', from: d.id, to: hit.dataset.id, label: '' });
+    drawEdges(); return;
+  }
+  if (d.pan) { if (!d.moved) { trace = null; selEdge = null; drawEdges(); } return; }
+  const n = canvas.nodes.find(n => n.id === d.id);
+  if (d.moved && n) { n.x = Math.round(d.nx); n.y = Math.round(d.ny); op({ op: 'move', id: d.id, x: n.x, y: n.y }); }
+  else { trace = trace === d.id ? null : d.id; selEdge = null; drawEdges(); }
+});
+cv.addEventListener('click', e => {
+  const b = e.target.closest('button.det'); if (!b) return;
+  const id = b.closest('.node').dataset.id;
+  expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+  store.set('tw-expanded', [...expanded]); renderCanvas();
+});
+cv.addEventListener('dblclick', e => {
+  // Pointer capture (from the first click) retargets this event to the canvas,
+  // so look up what is actually under the pointer.
+  const t = document.elementFromPoint(e.clientX, e.clientY) || e.target;
+  if (t.closest('.tools, form, .details')) return;
+  const lab = t.closest('.elabel'), hit = t.closest('path.hit'), node = t.closest('.node');
+  if (lab || hit) return editEdge((lab || hit).dataset.edge);
+  if (node) return editNode(node.dataset.id);
+  const [x, y] = toWorld(e.clientX, e.clientY); addNode(x - 120, y - 30);
+});
+document.addEventListener('keydown', e => {
+  if (cv.hidden || e.target.closest('input, textarea, select')) return;
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (selEdge) { op({ op: 'delete_edge', id: selEdge }); selEdge = null; }
+    else if (trace && !editing) {                            // the selected box
+      const id = trace; trace = null;
+      canvas.nodes = canvas.nodes.filter(n => n.id !== id);
+      canvas.edges = canvas.edges.filter(x => x.from !== id && x.to !== id);
+      renderCanvas(); op({ op: 'delete_node', id });
+    }
+  }
+  if (e.key === 'Escape') { trace = null; selEdge = null; drawEdges(); }
+});
+
+// ---------- Canvas: editing ----------
+function addNode(x, y) {
+  const n = { id: 'n-' + Date.now().toString(36), title: 'New box', kind: '', summary: '', details: '', status: '',
+              x: Math.round(x), y: Math.round(y) };
+  canvas.nodes.push(n); renderCanvas(); editNode(n.id, true);
+}
+function editNode(id, isNew) {
+  const n = canvas.nodes.find(n => n.id === id), el = els.get(id);
+  editing = id;
+  el.innerHTML = `<form>
+    <input name="title" placeholder="Title" value="${esc(n.title)}">
+    <input name="kind" placeholder="Kind (API, S3, Lambda...)" value="${esc(n.kind)}">
+    <input name="summary" placeholder="One-line summary" value="${esc(n.summary)}">
+    <select name="status">${STATUSES.map(s => `<option ${s === (n.status || '') ? 'selected' : ''} value="${esc(s)}">${s || '(no status)'}</option>`).join('')}</select>
+    <textarea name="details" placeholder="Details (markdown; ![shot](shots/x.png) for media)">${esc(n.details)}</textarea>
+    <div class="hint">Click outside to save &middot; Esc to cancel</div></form>`;
+  const f = el.querySelector('form');
+  f.title.focus(); f.title.select();
+  let closed = false;
+  const save = () => {
+    if (closed) return; closed = true;
+    const upd = { id, x: n.x ?? Math.round(n._x), y: n.y ?? Math.round(n._y) };
+    for (const k of ['title', 'kind', 'summary', 'status', 'details']) upd[k] = f[k].value;
+    const changed = isNew || ['title', 'kind', 'summary', 'status', 'details'].some(k => (n[k] || '') !== upd[k]);
+    Object.assign(n, upd); el._self = true; editing = null; el._key = undefined; renderCanvas();
+    if (changed) op({ op: 'upsert_node', node: upd });      // unchanged: nothing to save
+  };
+  const cancel = () => {
+    if (closed) return; closed = true;
+    if (isNew) canvas.nodes = canvas.nodes.filter(x => x.id !== id);
+    editing = null; el._key = undefined; renderCanvas();
+  };
+  f.onsubmit = ev => { ev.preventDefault(); save(); };
+  f.onkeydown = ev => {
+    if (ev.key === 'Escape') cancel();
+    if (ev.key === 'Enter' && ev.target.nodeName === 'INPUT') { ev.preventDefault(); save(); }
+  };
+  // Focus left the editor (a click elsewhere on the page): save. Ignore switching
+  // to another window, which also takes focus away but is not a click outside.
+  f.addEventListener('focusout', () => setTimeout(() => {
+    if (document.hasFocus() && !f.contains(document.activeElement)) save();
+  }, 0));
+}
+function editEdge(k) {
+  const e = canvas.edges.find(e => edgeKey(e) === k);
+  if (!e) return;
+  selEdge = k; editingEdge = null; drawEdges();             // fresh labels, then swap this one for an input
+  labels.querySelector(`[data-edge="${CSS.escape(k)}"]`)?.remove();
+  const { mid } = edgePath(...[e.from, e.to].flatMap(id => [canvas.nodes.find(n => n.id === id), els.get(id)]));
+  const box = document.createElement('div');
+  box.className = 'elabel sel'; box.style.left = mid[0] + 'px'; box.style.top = mid[1] + 'px';
+  box.innerHTML = `<input value="${esc(e.label)}" placeholder="label">`;
+  labels.appendChild(box); editingEdge = k;
+  const inp = box.querySelector('input'); inp.focus(); inp.select();
+  const finish = save => { if (editingEdge !== k) return; editingEdge = null;
+    if (save && inp.value !== (e.label || '')) { e.label = inp.value; op({ op: 'update_edge', id: k, label: inp.value }); }
+    drawEdges(); };
+  inp.onkeydown = ev => { if (ev.key === 'Enter') finish(true); if (ev.key === 'Escape') finish(false); };
+  inp.onblur = () => finish(true);
+}
+
+// ---------- Live feed ----------
+function connect() {
+  const es = new EventSource('/events'), dot = $('#dot');
+  es.onopen = () => dot.classList.remove('off');
+  es.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.kind === 'tracker') renderTracker(m.text);
+    if (m.kind === 'canvas') {
+      $('#err').textContent = m.error ? 'Canvas file not valid JSON, showing last good version: ' + m.error : '';
+      if (m.data) {
+        // Keep a box that is open in the editor but not saved yet.
+        const pending = editing && canvas.nodes.find(n => n.id === editing);
+        canvas = m.data;
+        if (pending && !canvas.nodes.some(n => n.id === pending.id)) canvas.nodes.push(pending);
+        renderCanvas();
+      }
+    }
+    $('#when').textContent = 'updated ' + new Date().toLocaleTimeString();
+  };
+  es.onerror = () => { dot.classList.add('off'); $('#when').textContent = 'server stopped - reconnecting...'; };
+}
+applyView();
+showTab(location.hash === '#canvas' ? 'canvas' : 'tracker');
+connect();
+</script></body></html>

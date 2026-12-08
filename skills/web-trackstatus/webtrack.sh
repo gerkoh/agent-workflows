@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Show a status tracker (and its shared canvas) live in the browser.
+#
+#   webtrack.sh open  <tracker.md> [title]   start (or reuse) the server; prints the URL
+#   webtrack.sh close <tracker.md>           stop the server this script started
+#
+# The server (trackweb.py) runs detached, so it outlives the agent's shell. Its pid
+# and port are remembered in <tracker.md>.web, so a second `open` reuses it.
+# First start opens the page in the browser; set NO_BROWSER=1 to skip that.
+set -euo pipefail
+
+die() { echo "webtrack: $*" >&2; exit 1; }
+abspath() { python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"; }  # absolute path even if it does not exist yet; works on macOS and Linux
+
+cmd=${1:-}; file=${2:-}
+[[ -n "$cmd" && -n "$file" ]] || die "usage: webtrack.sh open|close <tracker.md> [title]"
+file=$(abspath "$file")
+state="$file.web"
+here=$(dirname "$(abspath "$0")")
+
+# True if the recorded server is still running and answering.
+alive() {
+    [[ -s "$state" ]] || return 1
+    read -r pid port <"$state"
+    kill -0 "$pid" 2>/dev/null && curl -s -o /dev/null -m 2 "http://localhost:$port/"
+}
+
+case "$cmd" in
+open)
+    title=${3:-$(basename "$file" .md)}
+    if [[ ! -e "$file" ]]; then
+        mkdir -p "$(dirname "$file")"
+        printf '%s\n\n| Item | What | Status | Ref |\n|------|------|--------|-----|\n\nNotes\n- (none yet)\n' \
+            "$title" >"$file"
+    fi
+    if alive; then
+        echo "http://localhost:$port/"
+        exit 0
+    fi
+    log="$file.web.log"
+    # Detached, so it outlives the agent's shell. setsid is Linux-only; nohup alone works on macOS.
+    detach=(nohup); command -v setsid >/dev/null && detach=(setsid nohup)
+    "${detach[@]}" python3 "$here/trackweb.py" "$file" --port "${PORT:-8765}" >"$log" 2>&1 </dev/null &
+    for _ in $(seq 50); do
+        line=$(grep -m1 '^http://' "$log" 2>/dev/null || true)
+        [[ -n "$line" ]] && break
+        sleep 0.2
+    done
+    [[ -n "$line" ]] || die "server did not start; see $log"
+    url=${line%% *}
+    port=${url#http://localhost:}; port=${port%/}
+    pid=$(sed -E 's/.*pid: ([0-9]+).*/\1/' <<<"$line")
+    echo "$pid $port" >"$state"
+    if [[ -z "${NO_BROWSER:-}" ]]; then
+        if grep -qi microsoft /proc/version 2>/dev/null; then
+            explorer.exe "$url" >/dev/null 2>&1 || true   # WSL: Windows default browser
+        elif command -v xdg-open >/dev/null; then
+            xdg-open "$url" >/dev/null 2>&1 || true
+        elif command -v open >/dev/null; then
+            open "$url" >/dev/null 2>&1 || true
+        fi
+    fi
+    echo "$url"
+    ;;
+close)
+    [[ -s "$state" ]] || die "no server recorded for $file"
+    read -r pid _ <"$state"
+    if ps -p "$pid" -o args= 2>/dev/null | grep -q trackweb.py; then kill "$pid"; fi
+    rm -f "$state"
+    ;;
+*)
+    die "unknown command '$cmd' (open|close)"
+    ;;
+esac

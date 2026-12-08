@@ -25,6 +25,12 @@
       "source": "vercel-labs/agent-browser",
       "install": "npx skills add vercel-labs/agent-browser",
       "role": "Headless browser verification, UI testing, and page inspection."
+    },
+    {
+      "name": "web-trackstatus",
+      "source": "gerkoh/agent-workflows",
+      "install": "npx skills add gerkoh/agent-workflows --skill web-trackstatus",
+      "role": "Live status table, screenshots and a shared canvas on a local web page."
     }
   ],
   "pi": [
@@ -79,6 +85,14 @@
       "source": "gerkoh/agent-workflows",
       "install": "npx skills add https://github.com/gerkoh/agent-workflows/tree/main/herdr/skills --skill herdr-trackstatus",
       "role": "Keep a live status table in a Herdr pane below this one."
+    }
+  ],
+  "claude": [
+    {
+      "name": "orchestrator",
+      "source": "gerkoh/agent-workflows",
+      "install": "npx skills add https://github.com/gerkoh/agent-workflows/tree/main/claude/skills --skill orchestrator -g -a claude-code",
+      "role": "Plan with me, hand each change to subagents, then review and explain it before the next."
     }
   ]
 }

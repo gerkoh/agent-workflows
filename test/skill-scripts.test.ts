@@ -1,22 +1,34 @@
 // Runs the skills' shell and Python helpers for real. CI runs this on Linux and macOS,
 // so a Linux-only command (realpath -m, stat -c, date -d, setsid) fails here first.
 import { execFile } from "node:child_process";
-import { readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 const run = promisify(execFile);
 const repoRoot = new URL("..", import.meta.url).pathname;
+const tempDirs: string[] = [];
+
+async function sandbox(): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "skill-scripts-"));
+  tempDirs.push(dir);
+  return dir;
+}
 async function filesEndingWith(ext: string): Promise<string[]> {
   const found: string[] = [];
-  for (const top of ["claude", "herdr"]) {
+  for (const top of ["skills", "claude", "herdr"]) {
     for (const entry of await readdir(join(repoRoot, top), { recursive: true })) {
       if (entry.endsWith(ext)) found.push(join(repoRoot, top, entry));
     }
   }
   return found;
 }
+
+afterEach(async () => {
+  await Promise.all(tempDirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
+});
 
 describe("skill scripts", () => {
   it("every shell script parses with bash, and none calls a Linux-only form without a fallback", async () => {
@@ -33,6 +45,35 @@ describe("skill scripts", () => {
     for (const file of await filesEndingWith(".py")) {
       await run("python3", ["-c", "import ast,sys; ast.parse(open(sys.argv[1]).read())", file]);
     }
+  });
+
+  it("web tracker starts, serves the page, takes a canvas edit, is reused, and stops", async () => {
+    const dir = await sandbox();
+    const tracker = join(dir, "demo-tracker.md");
+    await writeFile(tracker, "Demo\n\n| Item | Status |\n|---|---|\n| A | done |\n", "utf8");
+    const script = join(repoRoot, "skills", "web-trackstatus", "webtrack.sh");
+    const env = { ...process.env, NO_BROWSER: "1", PORT: "0" };
+
+    const url = (await run("bash", [script, "open", tracker, "Demo"], { env })).stdout.trim();
+    try {
+      expect(url).toMatch(/^http:\/\/localhost:\d+\/$/);
+      expect(await (await fetch(url)).text()).toContain("<title>demo-tracker</title>");
+
+      const posted = await fetch(`${url}api/canvas`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "upsert_node", node: { id: "a", title: "A" } }),
+      });
+      expect(posted.status).toBe(204);
+      const canvas = JSON.parse(await readFile(join(dir, "demo-tracker.canvas.json"), "utf8"));
+      expect(canvas.nodes).toEqual([{ id: "a", title: "A" }]);
+
+      expect((await run("bash", [script, "open", tracker], { env })).stdout.trim()).toBe(url);
+    } finally {
+      await run("bash", [script, "close", tracker], { env });
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    await expect(fetch(url)).rejects.toThrow();
   });
 
   it("status line renders context, cache time and usage", async () => {
