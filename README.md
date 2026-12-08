@@ -44,6 +44,7 @@ Skills I rely on, grouped by where they work: other people's and a few of my own
 | [`find-skills`](https://github.com/vercel-labs/skills/tree/main/skills/find-skills) | Vercel Labs | When I ask how to do something, the agent searches for an existing skill that covers it and can install it, instead of starting from scratch. |
 | [`handhold`](./skills/handhold/SKILL.md) | me | Walks me from requirements to a plan, then makes one tested change at a time and explains it before the next, so I approve every step. `orchestrator` is the same flow with subagents. |
 | [`incremental-simplify`](./skills/incremental-simplify/SKILL.md) | me | Cleans up code one small edit at a time, deleting what isn't needed and checking every comment's claim against a real measurement, so the result is code I can verify by reading. |
+| [`ipynb-explainer`](./skills/ipynb-explainer/SKILL.md) | me | Builds a Jupyter notebook that traces one claim step by step, so I can run it myself and see exactly where a value goes wrong. |
 
 ```bash
 just install global-skills          # pick which to install
