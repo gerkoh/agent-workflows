@@ -1,8 +1,9 @@
 # Agent Workflows. `just` lists the recipes. Needs jq.
-# Add --all to any group to install everything in it, no page.
+# Each group is one file, manifests/<group>.json: every item's install command is in it.
+# `just install` lists the groups. Add --all to a group to install everything in it, no page.
 # Install in this order: step 3 sets itself up in the agents it finds, so install the agents first.
 #
-#   1. Skills    just install global-skills    pick which third-party skills to install
+#   1. Skills    just install global-skills    pick skills that work in any agent
 #   2. Agents    just install claude           pick my Claude Code skills: orchestrator
 #                just install pi               pick Pi packages, including this repo's command-gate
 #   3. Rex or Herdr, whichever this machine has:
@@ -15,24 +16,39 @@ set positional-arguments
 default:
     @just --justfile '{{justfile()}}' --list
 
-# Install a group: `just install global-skills`, `claude`, `pi`, `rex` or `herdr` (add --all to skip the page)
-install group *flags:
+# Install a group from manifests/<group>.json (add --all to skip the page); with no group, list them
+install group='' *flags:
     #!/usr/bin/env bash
     set -euo pipefail -o noglob
-    manifest='{{justfile_directory()}}/manifest.json'
-    group=$1; shift
+    dir='{{justfile_directory()}}/manifests'
+    group=${1:-}; shift || true
+    if [[ -z $group ]]; then
+        # In install order (see the top of this file), then any other group files.
+        groups=(global-skills claude pi rex herdr)
+        for file in $(set +f; ls "$dir"); do
+            g=${file%.json}
+            [[ " ${groups[*]} " == *" $g "* ]] || groups+=("$g")
+        done
+        echo "Groups (just install <group>):"
+        for g in "${groups[@]}"; do
+            [[ -f $dir/$g.json ]] || continue
+            printf '  %-15s %s\n' "$g" "$(jq -r '[.[].name] | join(", ")' "$dir/$g.json")"
+        done
+        exit 0
+    fi
     all=''
     for f in "$@"; do
         case $f in --all) all=1 ;; *) echo "Unknown option $f (only --all)" >&2; exit 1 ;; esac
     done
-    if ! jq -e --arg g "$group" '.[$g] | type == "array"' "$manifest" >/dev/null; then
-        echo "Unknown group '$group'. Try: just install global-skills, claude, pi, rex or herdr" >&2
+    manifest="$dir/$group.json"
+    if [[ ! -f $manifest ]]; then
+        echo "Unknown group '$group'. Run 'just install' to list the groups." >&2
         exit 1
     fi
 
     cmds=() labels=() picked=()
     IFS=$'\n'
-    for row in $(jq -r --arg g "$group" '.[$g][] | "\(.name)\t\(.source)\t\(.role)\t\(.install)"' "$manifest"); do
+    for row in $(jq -r '.[] | "\(.name)\t\(.source)\t\(.role)\t\(.install)"' "$manifest"); do
         IFS=$'\t' read -r name source role install <<<"$row"
         cmds+=("$install") picked+=(0)
         labels+=("$(printf '%-18s %-24s %s' "$name" "$source" "$role")")
@@ -84,49 +100,6 @@ install group *flags:
     done
     ((count > 0)) || echo "Nothing selected."
 
-# Run by the command-gate item in `just install pi`: register this checkout as a Pi package so Pi loads command-gate
-[private]
-_register-command-gate:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    command -v jq >/dev/null || { echo "pi: jq is required (edits ~/.pi/agent/settings.json)" >&2; exit 1; }
-    repo='{{justfile_directory()}}'
-    settings="$HOME/.pi/agent/settings.json"
-    if [[ -e $settings ]]; then
-        if ! jq -e 'type == "object"' "$settings" >/dev/null 2>&1; then
-            echo "$settings is not a JSON object; not touching it" >&2
-            exit 1
-        fi
-        if jq -e --arg r "$repo" '(.packages // []) | any(. == $r or (type == "object" and .source == $r))' "$settings" >/dev/null; then
-            echo "Already registered: $repo"
-            exit 0
-        fi
-        cp "$settings" "$settings.bak.$(date +%Y%m%d-%H%M%S)"
-        tmp=$(mktemp)
-        jq --arg r "$repo" '.packages = ((.packages // []) + [$r])' "$settings" >"$tmp"
-        mv "$tmp" "$settings"
-    else
-        mkdir -p "$(dirname "$settings")"
-        jq -n --arg r "$repo" '{packages: [$r]}' >"$settings"
-    fi
-    echo "Registered $repo in $settings (run /reload in Pi)"
-
-# Run by the rex-config item in `just install rex`: copy rex/init.lua to ~/.config/rex/init.lua, backing up a different one
-[private]
-_install-rex-config:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    src='{{justfile_directory()}}/rex/init.lua'
-    dest="${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua"
-    if [[ -e $dest ]] && cmp -s "$src" "$dest"; then
-        echo "Already up to date: $dest"
-        exit 0
-    fi
-    if [[ -e $dest ]]; then
-        backup="$dest.bak.$(date +%Y%m%d-%H%M%S)"
-        cp "$dest" "$backup"
-        echo "Backed up $dest to $backup"
-    fi
-    mkdir -p "$(dirname "$dest")"
-    cp "$src" "$dest"
-    echo "Installed $dest (reload in Rex with ctrl+b then r)"
+# Typecheck and run the tests (needs Node.js and `npm install`)
+check:
+    npm run check

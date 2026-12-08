@@ -1,0 +1,8 @@
+[
+  {
+    "name": "orchestrator",
+    "source": "gerkoh/agent-workflows",
+    "install": "npx skills add https://github.com/gerkoh/agent-workflows/tree/main/claude/skills --skill orchestrator -g -a claude-code",
+    "role": "Plan with me, hand each change to subagents, then review and explain it before the next."
+  }
+]

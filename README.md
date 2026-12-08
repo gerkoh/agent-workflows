@@ -7,13 +7,17 @@ Skills, configs and workflows I use with [coding agents](#agents).
 | Tool | Used for |
 |---|---|
 | [`just`](https://github.com/casey/just) | Runs the recipes in the [`justfile`](./justfile) (`just` lists them) |
-| [`jq`](https://jqlang.org) | Reads [`manifest.json`](./manifest.json); edits `~/.pi/agent/settings.json` for `just install pi` |
+| [`jq`](https://jqlang.org) | Reads the group files in [`manifests/`](./manifests); edits `~/.pi/agent/settings.json` for `just install pi` |
 | [Node.js](https://nodejs.org) (`npx`) | Installs skills with `npx skills add`; runs the tests (`npm run check`) |
 
 ```bash
 brew install just jq node                 # macOS
 sudo apt install just jq nodejs npm       # Ubuntu
 ```
+
+## Installing
+
+Each group of things I install is one file in [`manifests/`](./manifests), and every item in it carries the exact command that installs it. `just install` lists the groups; `just install <group>` lets me pick items, and `--all` takes them all. Items from this repo that are more than a skill run a script beside what they install: [`pi/register-command-gate.sh`](./pi/register-command-gate.sh) and [`rex/install-config.sh`](./rex/install-config.sh).
 
 ## Agents
 
@@ -24,7 +28,7 @@ The coding agents I use this with, and what this repo gives each one.
 
 ## Skills I use
 
-Skills I rely on, grouped by where they work: other people's and a few of my own. They are listed in [`manifest.json`](./manifest.json) and installed from their own repositories, so they stay up to date and keep their authors' licences.
+Skills I rely on, grouped by where they work: other people's and a few of my own. They are listed in [`manifests/global-skills.json`](./manifests/global-skills.json) and installed from their own repositories, so they stay up to date and keep their authors' licences.
 
 **`global-skills`** (work in any agent):
 
@@ -82,7 +86,7 @@ Inside Pi:
 
 ### Pi packages I use
 
-Third-party Pi add-ons, listed under `pi` in [`manifest.json`](./manifest.json) next to `command-gate`. `just install pi` lists all three so I can pick any of them.
+Third-party Pi add-ons, listed in [`manifests/pi.json`](./manifests/pi.json) next to `command-gate`. `just install pi` lists all three so I can pick any of them.
 
 | Package | By | Why I use it |
 |---|---|---|

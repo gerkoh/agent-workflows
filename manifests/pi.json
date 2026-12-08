@@ -1,0 +1,20 @@
+[
+  {
+    "name": "command-gate",
+    "source": "gerkoh/agent-workflows",
+    "install": "bash pi/register-command-gate.sh",
+    "role": "Ask before the agent runs a dangerous shell command."
+  },
+  {
+    "name": "@ff-labs/pi-fff",
+    "source": "https://github.com/dmtrKovalenko/fff.nvim#pi-agent-extension",
+    "install": "pi install npm:@ff-labs/pi-fff",
+    "role": "Frecency-aware fast file finder for Pi."
+  },
+  {
+    "name": "pi-tools-example",
+    "source": "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/examples/extensions/tools.ts",
+    "install": "curl -fsSL https://raw.githubusercontent.com/earendil-works/pi/main/packages/coding-agent/examples/extensions/tools.ts -o ~/.pi/agent/extensions/tools.ts",
+    "role": "Interactive /tools TUI selector with per-branch session persistence."
+  }
+]

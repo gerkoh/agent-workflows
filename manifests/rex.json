@@ -1,0 +1,14 @@
+[
+  {
+    "name": "rex-config",
+    "source": "gerkoh/agent-workflows",
+    "install": "bash rex/install-config.sh",
+    "role": "Rex keybindings: ctrl+b prefix for splits, resize, zoom and reload."
+  },
+  {
+    "name": "rex-skill",
+    "source": "rex CLI",
+    "install": "rex skill setup",
+    "role": "Teach the agents installed here to use Rex, with a session-start hook."
+  }
+]

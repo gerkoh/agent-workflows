@@ -1,0 +1,50 @@
+[
+  {
+    "name": "socratic-tutor",
+    "source": "janestreet/agent_skills",
+    "install": "npx skills add janestreet/agent_skills --skill socratic-tutor",
+    "role": "Teach by questioning instead of handing over answers."
+  },
+  {
+    "name": "extract-taste",
+    "source": "ibelick/skills",
+    "install": "npx skills add ibelick/skills --skill extract-taste",
+    "role": "Turn a visual reference into a canvas of its taste in real code."
+  },
+  {
+    "name": "no-comments",
+    "source": "cursor/plugins",
+    "install": "npx skills add cursor/plugins --skill no-comments",
+    "role": "Strip needless code comments and turn stated constraints into checks."
+  },
+  {
+    "name": "agent-browser",
+    "source": "vercel-labs/agent-browser",
+    "install": "npx skills add vercel-labs/agent-browser",
+    "role": "Headless browser verification, UI testing, and page inspection."
+  },
+  {
+    "name": "web-trackstatus",
+    "source": "gerkoh/agent-workflows",
+    "install": "npx skills add gerkoh/agent-workflows --skill web-trackstatus",
+    "role": "Live status table, screenshots and a shared canvas on a local web page."
+  },
+  {
+    "name": "hyperframes-cli",
+    "source": "heygen-com/hyperframes",
+    "install": "npx skills add heygen-com/hyperframes --skill hyperframes-cli",
+    "role": "Scaffold, preview and render HyperFrames video compositions."
+  },
+  {
+    "name": "hyperframes-registry",
+    "source": "heygen-com/hyperframes",
+    "install": "npx skills add heygen-com/hyperframes --skill hyperframes-registry",
+    "role": "Ready-made HyperFrames blocks: transitions, titles, captions, charts."
+  },
+  {
+    "name": "find-skills",
+    "source": "vercel-labs/skills",
+    "install": "npx skills add vercel-labs/skills --skill find-skills",
+    "role": "Discover and manage Agent Skills."
+  }
+]
