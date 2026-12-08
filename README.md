@@ -51,7 +51,7 @@ A [Pi](https://github.com/earendil-works/pi) extension that makes the agent ask 
 - **It only matches text**, so it catches mistakes rather than stopping a determined agent: a command split with quotes (`r''m -rf`) or hidden in a variable (`bash -c "$CMD"`) gets through.
 
 ```bash
-just install pi                                # register this checkout as a Pi package, then /reload in Pi
+just install pi                                # pick command-gate in the list, then /reload in Pi
 pi -e ./pi/extensions/command-gate/index.ts    # or try it for one session only
 ```
 
@@ -64,4 +64,18 @@ Inside Pi:
 | `/restricted-cmds off` / `on` | Turn the gate off or on for the current session branch |
 | `/restricted-cmds add <phrase>` / `remove <phrase>` | Edit `restricted-commands.json` in this checkout, so the change shows up in `git status` |
 
-To work on it: `npm install`, then `npm run check` to typecheck and run the tests.
+### Pi packages I use
+
+Third-party Pi add-ons, listed under `pi` in [`manifest.json`](./manifest.json) next to `command-gate`. `just install pi` lists all three so I can pick any of them.
+
+| Package | By | Why I use it |
+|---|---|---|
+| [`@ff-labs/pi-fff`](https://github.com/dmtrKovalenko/fff.nvim) | Dmitriy Kovalenko | Fast file finder that ranks files I open often and recently first. |
+| [`tools.ts`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/examples/extensions/tools.ts) | Pi | A `/tools` page to turn tools on and off, remembered for each session branch. |
+
+```bash
+just install pi          # pick from command-gate, pi-fff and tools.ts
+just install pi --all    # install all three
+```
+
+To work on `command-gate`: `npm install`, then `npm run check` to typecheck and run the tests.

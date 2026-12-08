@@ -2,7 +2,7 @@
 #
 #   just install global-skills          pick which third-party skills to install
 #   just install global-skills --all    install them all, no page
-#   just install pi                     register this checkout as a Pi package
+#   just install pi                     pick Pi packages, including this repo's command-gate
 
 set positional-arguments
 
@@ -16,9 +16,6 @@ install group *flags:
     set -euo pipefail -o noglob
     manifest='{{justfile_directory()}}/manifest.json'
     group=$1; shift
-    if [[ $group == pi ]]; then
-        exec just --justfile '{{justfile()}}' _install-pi
-    fi
     all=''
     for f in "$@"; do
         case $f in --all) all=1 ;; *) echo "Unknown option $f (only --all)" >&2; exit 1 ;; esac
@@ -82,9 +79,9 @@ install group *flags:
     done
     ((count > 0)) || echo "Nothing selected."
 
-# Register this checkout as a Pi package so Pi loads its command-gate extension (run /reload in Pi)
+# Run by the command-gate item in `just install pi`: register this checkout as a Pi package so Pi loads command-gate
 [private]
-_install-pi:
+_register-command-gate:
     #!/usr/bin/env bash
     set -euo pipefail
     command -v jq >/dev/null || { echo "pi: jq is required (edits ~/.pi/agent/settings.json)" >&2; exit 1; }
