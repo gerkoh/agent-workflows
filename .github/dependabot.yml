@@ -1,0 +1,35 @@
+# Every dependency, every update type (major included), one grouped PR per ecosystem each week.
+# CI runs `npm run check` on each PR, which is the safety net for upgrades.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    # Raise the ranges in package.json to the new versions, not just the lockfile.
+    versioning-strategy: increase
+    open-pull-requests-limit: 10
+    groups:
+      npm:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["major", "minor", "patch"]
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 10
+    groups:
+      github-actions:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: ["major", "minor", "patch"]
+      github-actions-security:
+        applies-to: security-updates
+        patterns: ["*"]
