@@ -1,10 +1,12 @@
 # Agent Workflows. `just` lists the recipes. Needs jq.
 # Add --all to any group to install everything in it, no page.
-# Install in this order: Rex sets itself up in the agents it finds, so install the agents first.
+# Install in this order: step 3 sets itself up in the agents it finds, so install the agents first.
 #
 #   1. Skills    just install global-skills    pick which third-party skills to install
 #   2. Agents    just install pi               pick Pi packages, including this repo's command-gate
-#   3. Rex       just install rex              install rex/init.lua and set up Rex in your agents
+#   3. Rex or Herdr, whichever this machine has:
+#      Rex       just install rex              install rex/init.lua and set up Rex in your agents
+#      Herdr     just install herdr            pick my Herdr skills: sidetrack, second-opinion, herdr-trackstatus
 
 set positional-arguments
 
@@ -12,7 +14,7 @@ set positional-arguments
 default:
     @just --justfile '{{justfile()}}' --list
 
-# Install a group: `just install global-skills`, `just install pi` or `just install rex` (add --all to skip the page)
+# Install a group: `just install global-skills`, `pi`, `rex` or `herdr` (add --all to skip the page)
 install group *flags:
     #!/usr/bin/env bash
     set -euo pipefail -o noglob
@@ -23,7 +25,7 @@ install group *flags:
         case $f in --all) all=1 ;; *) echo "Unknown option $f (only --all)" >&2; exit 1 ;; esac
     done
     if ! jq -e --arg g "$group" '.[$g] | type == "array"' "$manifest" >/dev/null; then
-        echo "Unknown group '$group'. Try: just install global-skills, just install pi, just install rex" >&2
+        echo "Unknown group '$group'. Try: just install global-skills, pi, rex or herdr" >&2
         exit 1
     fi
 

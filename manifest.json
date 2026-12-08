@@ -60,5 +60,25 @@
       "install": "rex skill setup",
       "role": "Teach the agents installed here to use Rex, with a session-start hook."
     }
+  ],
+  "herdr": [
+    {
+      "name": "sidetrack",
+      "source": "gerkoh/agent-workflows",
+      "install": "npx skills add https://github.com/gerkoh/agent-workflows/tree/main/herdr/skills --skill sidetrack",
+      "role": "Ask side questions in a fresh Claude in a Herdr pane, primed with this conversation."
+    },
+    {
+      "name": "second-opinion",
+      "source": "gerkoh/agent-workflows",
+      "install": "npx skills add https://github.com/gerkoh/agent-workflows/tree/main/herdr/skills --skill second-opinion",
+      "role": "Have a different agent in a Herdr pane review each commit, read-only."
+    },
+    {
+      "name": "herdr-trackstatus",
+      "source": "gerkoh/agent-workflows",
+      "install": "npx skills add https://github.com/gerkoh/agent-workflows/tree/main/herdr/skills --skill herdr-trackstatus",
+      "role": "Keep a live status table in a Herdr pane below this one."
+    }
   ]
 }

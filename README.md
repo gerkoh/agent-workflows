@@ -87,3 +87,19 @@ My [Rex](https://www.superlogical.com/rex) config, [`rex/init.lua`](./rex/init.l
 ```bash
 just install rex    # install the agents first: rex-skill sets Rex up in the agents it finds
 ```
+
+## Herdr
+
+Skills I wrote for working inside [Herdr](https://herdr.dev/) panes. I use Herdr where I can't install Rex; they do the same job. Each one checks it is running in Herdr (`HERDR_ENV=1`) and stops with a clear message if not.
+
+| Skill | Why I use it |
+|---|---|
+| [`sidetrack`](./herdr/skills/sidetrack/SKILL.md) | Opens a fresh Claude Code in a side pane, primed with this conversation, so I can ask side questions without filling up the main thread. |
+| [`second-opinion`](./herdr/skills/second-opinion/SKILL.md) | Has a different agent in a side pane review each commit read-only and write its findings to a file. |
+| [`herdr-trackstatus`](./herdr/skills/herdr-trackstatus/SKILL.md) | Keeps a live status table in a pane below the agent, so I can see progress without scrolling the conversation. |
+
+```bash
+just install herdr    # pick which to install (installs from GitHub, so push first)
+```
+
+The one Herdr setting I change from its defaults is `agent_panel_sort = "priority"` in `~/.config/herdr/config.toml`, which lists agents waiting on me first.
