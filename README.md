@@ -42,6 +42,7 @@ Skills I rely on, grouped by where they work: other people's and a few of my own
 | [`hyperframes-cli`](https://github.com/heygen-com/hyperframes/tree/main/skills/hyperframes-cli) | HeyGen | Lets the agent scaffold, preview and render HyperFrames videos, which are written in HTML and rendered to MP4. |
 | [`hyperframes-registry`](https://github.com/heygen-com/hyperframes/tree/main/skills/hyperframes-registry) | HeyGen | Ready-made HyperFrames blocks (transitions, titles, captions, charts), so the agent reuses them instead of building each effect by hand. |
 | [`find-skills`](https://github.com/vercel-labs/skills/tree/main/skills/find-skills) | Vercel Labs | When I ask how to do something, the agent searches for an existing skill that covers it and can install it, instead of starting from scratch. |
+| [`handhold`](./skills/handhold/SKILL.md) | me | Walks me from requirements to a plan, then makes one tested change at a time and explains it before the next, so I approve every step. `orchestrator` is the same flow with subagents. |
 
 ```bash
 just install global-skills          # pick which to install

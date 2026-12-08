@@ -46,5 +46,11 @@
     "source": "vercel-labs/skills",
     "install": "npx skills add vercel-labs/skills --skill find-skills",
     "role": "Discover and manage Agent Skills."
+  },
+  {
+    "name": "handhold",
+    "source": "gerkoh/agent-workflows",
+    "install": "npx skills add gerkoh/agent-workflows --skill handhold",
+    "role": "Requirements, plan, then one tested and explained change at a time, all in one agent."
   }
 ]
