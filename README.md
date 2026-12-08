@@ -35,6 +35,9 @@ Skills I rely on, grouped by where they work: other people's and a few of my own
 | [`no-comments`](https://github.com/cursor/plugins/tree/main/pstack/skills/no-comments) | Cursor | Strips comments that only restate the code, and turns comments that state a rule into a test or type check instead. |
 | [`agent-browser`](https://github.com/vercel-labs/agent-browser) | Vercel Labs | Lets the agent drive a real browser to check pages, click through UI and take screenshots, so it can verify its own web changes. |
 | [`web-trackstatus`](./skills/web-trackstatus/SKILL.md) | me | Shows the agent's status table, screenshots and a canvas we both edit on a local web page, so I can follow progress without scrolling the conversation. `orchestrator` uses it as its tracker. |
+| [`hyperframes-cli`](https://github.com/heygen-com/hyperframes/tree/main/skills/hyperframes-cli) | HeyGen | Lets the agent scaffold, preview and render HyperFrames videos, which are written in HTML and rendered to MP4. |
+| [`hyperframes-registry`](https://github.com/heygen-com/hyperframes/tree/main/skills/hyperframes-registry) | HeyGen | Ready-made HyperFrames blocks (transitions, titles, captions, charts), so the agent reuses them instead of building each effect by hand. |
+| [`find-skills`](https://github.com/vercel-labs/skills/tree/main/skills/find-skills) | Vercel Labs | When I ask how to do something, the agent searches for an existing skill that covers it and can install it, instead of starting from scratch. |
 
 ```bash
 just install global-skills          # pick which to install

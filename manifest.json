@@ -31,6 +31,24 @@
       "source": "gerkoh/agent-workflows",
       "install": "npx skills add gerkoh/agent-workflows --skill web-trackstatus",
       "role": "Live status table, screenshots and a shared canvas on a local web page."
+    },
+    {
+      "name": "hyperframes-cli",
+      "source": "heygen-com/hyperframes",
+      "install": "npx skills add heygen-com/hyperframes --skill hyperframes-cli",
+      "role": "Scaffold, preview and render HyperFrames video compositions."
+    },
+    {
+      "name": "hyperframes-registry",
+      "source": "heygen-com/hyperframes",
+      "install": "npx skills add heygen-com/hyperframes --skill hyperframes-registry",
+      "role": "Ready-made HyperFrames blocks: transitions, titles, captions, charts."
+    },
+    {
+      "name": "find-skills",
+      "source": "vercel-labs/skills",
+      "install": "npx skills add vercel-labs/skills --skill find-skills",
+      "role": "Discover and manage Agent Skills."
     }
   ],
   "pi": [
