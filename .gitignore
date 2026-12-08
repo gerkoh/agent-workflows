@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# OS & editor metadata
+.DS_Store
+*.swp
+
+# Logs & coverage
+logs/
+*.log
+coverage/
+*.lcov
+*.tsbuildinfo
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Python bytecode (the skills ship Python helpers)
+__pycache__/
+*.pyc
