@@ -19,6 +19,17 @@ sudo apt install just jq nodejs npm       # Ubuntu
 
 Each group of things I install is one file in [`manifests/`](./manifests), and every item in it carries the exact command that installs it. `just install` lists the groups; `just install <group>` lets me pick items, and `--all` takes them all. Items from this repo that are more than a skill run a script beside what they install: [`pi/register-command-gate.sh`](./pi/register-command-gate.sh) and [`rex/install-config.sh`](./rex/install-config.sh).
 
+### Potential issue: duplicate skills in Claude Code
+
+> [!NOTE]
+> `npx skills add` installs on this machine only. Its skills work in Claude Code and Pi but never reach my claude.ai account, so Claude Desktop and claude.ai can't use them.
+
+For a skill I want in Claude Desktop (such as `socratic-tutor`):
+
+1. **Upload it to my claude.ai account.** Desktop and claude.ai get it, and Claude Code [syncs it down](https://code.claude.com/docs/en/skills) into `~/.claude/skills/synced/`.
+2. **Leave Claude Code out of its manifest line** (`-a`), so `just install` doesn't add a duplicate. `socratic-tutor` installs with `-g -a pi`, so only Pi gets it from npx.
+3. **Upload it again after editing it.** The sync only goes one way.
+
 ## Agents
 
 The coding agents I use this with, and what this repo gives each one.
