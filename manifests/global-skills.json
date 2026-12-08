@@ -64,5 +64,11 @@
     "source": "gerkoh/agent-workflows",
     "install": "npx skills add gerkoh/agent-workflows --skill ipynb-explainer",
     "role": "A Jupyter notebook I run myself that traces one claim step by step to a MATCH or MISMATCH."
+  },
+  {
+    "name": "writing-bicep-modules",
+    "source": "gerkoh/agent-workflows",
+    "install": "npx skills add gerkoh/agent-workflows --skill writing-bicep-modules",
+    "role": "Clean, modular Azure Bicep that follows the plan docs and architecture diagram."
   }
 ]
