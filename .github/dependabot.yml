@@ -1,5 +1,5 @@
 # Every dependency, every update type (major included), one grouped PR per ecosystem each week.
-# CI runs `npm run check` on each PR, which is the safety net for upgrades.
+# CI runs `npm run check` on each PR, and dependabot-auto-merge.yml merges the PR once CI passes.
 version: 2
 updates:
   - package-ecosystem: "npm"
