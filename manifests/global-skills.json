@@ -52,5 +52,11 @@
     "source": "gerkoh/agent-workflows",
     "install": "npx skills add gerkoh/agent-workflows --skill handhold",
     "role": "Requirements, plan, then one tested and explained change at a time, all in one agent."
+  },
+  {
+    "name": "incremental-simplify",
+    "source": "gerkoh/agent-workflows",
+    "install": "npx skills add gerkoh/agent-workflows --skill incremental-simplify",
+    "role": "Simplify code one verified edit at a time, backing every claim with a measurement."
   }
 ]
