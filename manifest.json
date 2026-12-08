@@ -19,6 +19,12 @@
       "source": "cursor/plugins",
       "install": "npx skills add cursor/plugins --skill no-comments",
       "role": "Strip needless code comments and turn stated constraints into checks."
+    },
+    {
+      "name": "agent-browser",
+      "source": "vercel-labs/agent-browser",
+      "install": "npx skills add vercel-labs/agent-browser",
+      "role": "Headless browser verification, UI testing, and page inspection."
     }
   ]
 }
