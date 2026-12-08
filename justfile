@@ -2,6 +2,7 @@
 #
 #   just install global-skills          pick which third-party skills to install
 #   just install global-skills --all    install them all, no page
+#   just install pi                     register this checkout as a Pi package
 
 set positional-arguments
 
@@ -9,18 +10,21 @@ set positional-arguments
 default:
     @just --justfile '{{justfile()}}' --list
 
-# Pick third-party skills to install (`just install global-skills`); add --all to skip the page
+# Install a group: `just install global-skills` (add --all to skip the page) or `just install pi`
 install group *flags:
     #!/usr/bin/env bash
     set -euo pipefail -o noglob
     manifest='{{justfile_directory()}}/manifest.json'
     group=$1; shift
+    if [[ $group == pi ]]; then
+        exec just --justfile '{{justfile()}}' _install-pi
+    fi
     all=''
     for f in "$@"; do
         case $f in --all) all=1 ;; *) echo "Unknown option $f (only --all)" >&2; exit 1 ;; esac
     done
     if ! jq -e --arg g "$group" '.[$g] | type == "array"' "$manifest" >/dev/null; then
-        echo "Unknown group '$group'. Try: just install global-skills" >&2
+        echo "Unknown group '$group'. Try: just install global-skills, just install pi" >&2
         exit 1
     fi
 
@@ -77,3 +81,30 @@ install group *flags:
         bash -c "${cmds[i]}"
     done
     ((count > 0)) || echo "Nothing selected."
+
+# Register this checkout as a Pi package so Pi loads its command-gate extension (run /reload in Pi)
+[private]
+_install-pi:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v jq >/dev/null || { echo "pi: jq is required (edits ~/.pi/agent/settings.json)" >&2; exit 1; }
+    repo='{{justfile_directory()}}'
+    settings="$HOME/.pi/agent/settings.json"
+    if [[ -e $settings ]]; then
+        if ! jq -e 'type == "object"' "$settings" >/dev/null 2>&1; then
+            echo "$settings is not a JSON object; not touching it" >&2
+            exit 1
+        fi
+        if jq -e --arg r "$repo" '(.packages // []) | any(. == $r or (type == "object" and .source == $r))' "$settings" >/dev/null; then
+            echo "Already registered: $repo"
+            exit 0
+        fi
+        cp "$settings" "$settings.bak.$(date +%Y%m%d-%H%M%S)"
+        tmp=$(mktemp)
+        jq --arg r "$repo" '.packages = ((.packages // []) + [$r])' "$settings" >"$tmp"
+        mv "$tmp" "$settings"
+    else
+        mkdir -p "$(dirname "$settings")"
+        jq -n --arg r "$repo" '{packages: [$r]}' >"$settings"
+    fi
+    echo "Registered $repo in $settings (run /reload in Pi)"
