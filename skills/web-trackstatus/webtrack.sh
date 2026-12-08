@@ -3,6 +3,10 @@
 #
 #   webtrack.sh open  <tracker.md> [title]   start (or reuse) the server; prints the URL
 #   webtrack.sh close <tracker.md>           stop the server this script started
+#   webtrack.sh set   <tracker.md> <item> <status> [ref]       change one row, found by item id
+#   webtrack.sh add   <tracker.md> <item> <what> <status> [ref] add a row at the end of the table
+#   webtrack.sh note  <tracker.md> <text>                       add a line under Notes
+#   webtrack.sh check <tracker.md>                              report rows the page cannot show
 #
 # The server (trackweb.py) runs detached, so it outlives the agent's shell. Its pid
 # and port are remembered in <tracker.md>.web, so a second `open` reuses it.
@@ -13,7 +17,7 @@ die() { echo "webtrack: $*" >&2; exit 1; }
 abspath() { python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"; }  # absolute path even if it does not exist yet; works on macOS and Linux
 
 cmd=${1:-}; file=${2:-}
-[[ -n "$cmd" && -n "$file" ]] || die "usage: webtrack.sh open|close <tracker.md> [title]"
+[[ -n "$cmd" && -n "$file" ]] || die "usage: webtrack.sh open|close|set|add|note|check <tracker.md> ..."
 file=$(abspath "$file")
 state="$file.web"
 here=$(dirname "$(abspath "$0")")
@@ -26,6 +30,9 @@ alive() {
 }
 
 case "$cmd" in
+set|add|note|check)
+    exec python3 "$here/tracker_edit.py" "$cmd" "$file" "${@:3}"
+    ;;
 open)
     title=${3:-$(basename "$file" .md)}
     if [[ ! -e "$file" ]]; then
@@ -69,6 +76,6 @@ close)
     rm -f "$state"
     ;;
 *)
-    die "unknown command '$cmd' (open|close)"
+    die "unknown command '$cmd' (open|close|set|add|note|check)"
     ;;
 esac

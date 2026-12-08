@@ -61,6 +61,17 @@ Update the tracker at each status change, before telling the user about it:
 | User asks for changes | `in progress`; the follow-up commit's hash goes in `Ref` |
 | Plan changes | Reword, add or mark `skipped` rows so the table matches the plan |
 
+Change rows with the script, never by search-and-replace on row text:
+
+```bash
+<skill-dir>/webtrack.sh set   <tracker.md> C "AWAITING REVIEW" 4a4fafb
+<skill-dir>/webtrack.sh add   <tracker.md> J "Enter between brackets indents 4 spaces" "in progress"
+<skill-dir>/webtrack.sh note  <tracker.md> "C: :w formats x=[1,2] to x = [1, 2]"
+<skill-dir>/webtrack.sh check <tracker.md>
+```
+
+`set` finds the row by its Item cell and keeps its other cells; `add` inserts directly after the last table row. A blank line ends a markdown table, so a row written after one shows as plain text, and a replace that matches the wrong text silently leaves a stale status. `set`, `add` and `note` report any such problem; run `check` after editing the file by hand. To rewrite the table wholesale, write the whole file from the current state.
+
 ## Canvas
 
 Use it when a picture explains the work better than a table: how parts of a system connect, the flow a change touches, or the plan's chunks and their order. Use it when the user asks for it too. Skip it otherwise.
@@ -92,6 +103,8 @@ Leave the server running. Stop it only when the user asks:
 | Mistake | Instead |
 |---|---|
 | Telling the user before updating the tracker | Update the file first; the page follows. |
+| Patching rows with sed or string replace | `webtrack.sh set` / `add`; then `check`. |
+| Adding a row after the blank line below the table | `webtrack.sh add` puts it inside the table. |
 | Linking a screenshot outside the tracker's folder | Copy it into `shots/` beside the tracker. |
 | Writing the canvas from an old copy | Re-read the file; the user may have moved or edited boxes. |
 | Answering "check the canvas" from the JSON alone | Read the log for what changed and say so. |
