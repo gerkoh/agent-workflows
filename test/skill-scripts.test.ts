@@ -97,7 +97,7 @@ describe("skill scripts", () => {
 
     await writeFile(canvasPath, JSON.stringify({ nodes: (await nodes()).map((n) => (n.id === "A" ? { ...n, x: 1, y: 2 } : n)), edges: [] }));
     const done = await run("bash", [script, "set", tracker, "A", "done", "abc123"]);
-    expect(done.stdout).toContain("box 'A' is in 'Done'");
+    expect(done.stdout.trim()).toBe("A -> Done");
     const a = (await nodes()).find((n) => n.id === "A")!;
     expect(a).toMatchObject({ column: "col-done", status: "done", kind: "Done" });
     expect(a.x).toBeUndefined();                                         // the page stacks it under Done
@@ -107,6 +107,43 @@ describe("skill scripts", () => {
     expect(await items()).toEqual(["C:todo", "D:in progress", "A:done", "B:skipped"]);
     expect((await nodes()).find((n) => n.id === "B")).toMatchObject({ column: "col-dropped", kind: "Dropped" });
     expect((await run("bash", [script, "check", tracker])).stdout).toContain("tracker: ok");
+  });
+
+  it("tracker --note, note and box write a row's words to its canvas box without a canvas read", async () => {
+    const dir = await sandbox();
+    const tracker = join(dir, "t-tracker.md");
+    const canvasPath = join(dir, "t-tracker.canvas.json");
+    await writeFile(tracker, "T\n\n| Item | What | Status | Ref |\n|---|---|---|---|\n| A | one | todo | - |\n\nNotes\n", "utf8");
+    const script = join(repoRoot, "skills", "web-trackstatus", "webtrack.sh");
+    const boxA = async () => JSON.parse(await readFile(canvasPath, "utf8")).nodes.find((n: { id: string }) => n.id === "A");
+
+    await run("bash", [script, "set", tracker, "A", "AWAITING REVIEW", "abc", "--note", "suite 9/9"]);
+    await run("bash", [script, "note", tracker, "A: ![after](shots/a.png)"]);
+    expect(await readFile(tracker, "utf8")).toContain("- A: suite 9/9\n- A: ![after](shots/a.png)\n");
+    expect((await boxA()).details).toBe("suite 9/9\n\n![after](shots/a.png)");
+
+    const edited = await run("bash", [script, "box", tracker, "A", "title=A. renamed", "details+=more", "summary="]);
+    expect(edited.stdout.trim()).toBe("box A: title, details+, summary");
+    expect(await boxA()).toMatchObject({ title: "A. renamed", details: "suite 9/9\n\n![after](shots/a.png)\n\nmore" });
+    await expect(run("bash", [script, "box", tracker, "A", "x=5"])).rejects.toThrow();
+  });
+
+  it("tracker log prints the user's canvas changes once, collapsing a drag", async () => {
+    const dir = await sandbox();
+    const tracker = join(dir, "l-tracker.md");
+    await writeFile(tracker, "L\n\n| Item | What | Status | Ref |\n|---|---|---|---|\n", "utf8");
+    const lines = [
+      { t: "10:00:01", by: "user", op: "move", id: "A", x: 1, y: 1 },
+      { t: "10:00:02", by: "user", op: "move", id: "A", x: 9, y: 9 },
+      { t: "10:00:03", by: "user", op: "upsert_node", node: { id: "B", title: "New" } },
+      { t: "10:00:04", by: "user", op: "add_edge", from: "A", to: "B", label: "calls" },
+    ];
+    await writeFile(join(dir, "l-tracker.canvas.json.log.jsonl"), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
+    const script = join(repoRoot, "skills", "web-trackstatus", "webtrack.sh");
+
+    expect((await run("bash", [script, "log", tracker])).stdout.trim().split("\n")).toEqual([
+      "10:00:02 moved A", "10:00:03 edited box B: title='New'", "10:00:04 added arrow A -> B 'calls'"]);
+    expect((await run("bash", [script, "log", tracker])).stdout).toContain("no changes by the user");
   });
 
   it("status line renders context, cache time and usage", async () => {

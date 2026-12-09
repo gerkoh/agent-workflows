@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Edit a tracker's status table safely, by item id, and keep its canvas board in step.
 
-    tracker_edit.py set   <tracker.md> <item> <status> [ref]
-    tracker_edit.py skip  <tracker.md> <item>               (same as set <item> skipped)
-    tracker_edit.py add   <tracker.md> <item> <what> <status> [ref]
-    tracker_edit.py note  <tracker.md> <text>
+    tracker_edit.py set   <tracker.md> <item> <status> [ref] [--note <text>]
+    tracker_edit.py skip  <tracker.md> <item> [--note <text>]   (same as set <item> skipped)
+    tracker_edit.py add   <tracker.md> <item> <what> <status> [ref] [--note <text>]
+    tracker_edit.py note  <tracker.md> <text>             ("C: ..." also goes into box C's details)
+    tracker_edit.py box   <tracker.md> <id> key=value|key+=value ...   (edit one canvas box)
+    tracker_edit.py log   <tracker.md>                    (the user's canvas changes since the last call)
     tracker_edit.py check <tracker.md>
-    tracker_edit.py sync  <tracker.md>                      (rebuild the canvas board from the table)
+    tracker_edit.py sync  <tracker.md>                    (rebuild the canvas board from the table)
 
 Rows are found by their Item cell, never by matching row text, and new rows go
 inside the table: a blank line ends a markdown table, so a row added after one
@@ -20,10 +22,12 @@ tracker (<tracker name>.canvas.json): one box per row, with the row's item as it
 id, in one column per status under a header box. A box that changes status moves
 to the end of its new column and loses its x/y, so the page stacks it under the
 header. Boxes that are not rows (diagrams, comparisons) are left alone, and so
-are a box's title, summary and details once it exists.
+are a box's title, summary and details once it exists. --note adds "<item>: text"
+under Notes and the text to the row's box details, in the same call.
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -92,15 +96,37 @@ def group_rows(lines, head, end, moved=None):
     lines[head + 2:end] = sorted(body, key=key)
 
 
-def sync_board(tracker, lines, moved=None):
-    """Make the canvas board match the table. moved: the item whose status just changed."""
-    canvas = tracker.with_name(tracker.stem + ".canvas.json")
+def canvas_of(tracker):
+    return tracker.with_name(tracker.stem + ".canvas.json")
+
+
+def load_canvas(canvas):
     try:
         data = json.loads(canvas.read_text()) if canvas.exists() else {}
     except ValueError:
         print(f"canvas: {canvas.name} is not valid JSON; fix it, then run sync", file=sys.stderr)
+        return None
+    data.setdefault("nodes", []), data.setdefault("edges", [])
+    return data
+
+
+def save_canvas(canvas, data):
+    tmp = canvas.with_name(canvas.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n")
+    os.replace(tmp, canvas)
+
+
+def add_text(box, key, text):
+    box[key] = f"{box[key]}\n\n{text}" if box.get(key) else text
+
+
+def sync_board(tracker, lines, moved=None, note=None):
+    """Make the canvas board match the table. moved: the item just changed; note: text for its box."""
+    canvas = canvas_of(tracker)
+    data = load_canvas(canvas)
+    if data is None:
         return
-    nodes, edges = data.setdefault("nodes", []), data.setdefault("edges", [])
+    nodes = data["nodes"]
     head, end = table_span(lines)
     rows = [c for c in (cells(lines[n]) for n in range(head + 2, end))
             if len(c) > 2 and c[0] not in ("", "-") and c[2] in GROUP]
@@ -125,20 +151,116 @@ def sync_board(tracker, lines, moved=None):
         box["status"] = status
         if item == moved:
             where = title
+            if note:
+                add_text(box, "details", note)
     if json.dumps(data, sort_keys=True) != before:
-        tmp = canvas.with_name(canvas.name + ".tmp")
-        tmp.write_text(json.dumps(data, indent=2) + "\n")
-        os.replace(tmp, canvas)
+        save_canvas(canvas, data)
     if moved is not None:
-        print(f"canvas: box {moved!r} is in {where!r}; update its title, summary and details if the plan changed")
+        print(f"{moved} -> {where}")
+
+
+def note_to_box(tracker, text):
+    """A note "C: ..." also goes into box C's details, if there is a box C."""
+    m = re.match(r"([\w.-]+):\s+(.+)", text, re.S)
+    canvas = canvas_of(tracker)
+    data = load_canvas(canvas) if m and canvas.exists() else None
+    box = next((n for n in data["nodes"] if n.get("id") == m[1]), None) if data else None
+    if box:
+        add_text(box, "details", m[2])
+        save_canvas(canvas, data)
+
+
+BOX_KEYS = {"title", "summary", "details", "kind", "section", "column", "status"}
+
+
+def edit_box(tracker, bid, pairs):
+    """box <id> key=value ... : set (key=), append (key+=) or remove (key= with no value) fields."""
+    canvas = canvas_of(tracker)
+    data = load_canvas(canvas)
+    if data is None:
+        return 1
+    box = next((n for n in data["nodes"] if n.get("id") == bid), None)
+    if box is None:
+        box = {"id": bid}
+        data["nodes"].append(box)
+    for pair in pairs:
+        key, sep, value = pair.partition("=")
+        append = key.endswith("+")
+        key = key.rstrip("+")
+        if not sep or key not in BOX_KEYS:
+            sys.exit(f"canvas: expected key=value or key+=value, key one of {', '.join(sorted(BOX_KEYS))}: {pair!r}")
+        if append:
+            add_text(box, key, value)
+        elif value:
+            box[key] = value
+        else:
+            box.pop(key, None)
+    save_canvas(canvas, data)
+    print(f"box {bid}: {', '.join(p.partition('=')[0] for p in pairs)}")
+    return 0
+
+
+def describe(o):
+    op = o.get("op")
+    if op == "move":
+        return f"moved {o['id']}"
+    if op == "layout":
+        return "reset the layout"
+    if op == "upsert_node":
+        n = o.get("node", {})
+        fields = ", ".join(f"{k}={str(v)[:60]!r}" for k, v in n.items() if k not in ("id", "x", "y"))
+        return f"edited box {n.get('id')}: {fields}" if fields else f"added box {n.get('id')}"
+    if op == "delete_node":
+        return f"deleted box {o['id']}"
+    if op == "add_edge":
+        return f"added arrow {o['from']} -> {o['to']}" + (f" {o['label']!r}" if o.get("label") else "")
+    if op == "update_edge":
+        return f"relabelled arrow {o['id']} to {o.get('label', '')!r}"
+    if op == "delete_edge":
+        return f"deleted arrow {o['id']}"
+    return json.dumps(o)
+
+
+def new_log(tracker):
+    """What the user changed on the canvas since the last call, one short line each."""
+    log = canvas_of(tracker).with_name(canvas_of(tracker).name + ".log.jsonl")
+    seen = log.with_name(log.name + ".seen")
+    lines = log.read_text().splitlines() if log.exists() else []
+    start = int(seen.read_text() or 0) if seen.exists() else 0
+    if start > len(lines):
+        start = 0                                          # the log was replaced
+    out = []
+    for line in lines[start:]:
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        text = f"{o.get('t', '')} {describe(o)}"
+        if out and o.get("op") == "move" and out[-1].endswith(f" moved {o['id']}"):
+            out[-1] = text                                 # a drag in steps: keep the last
+        else:
+            out.append(text)
+    seen.write_text(str(len(lines)))
+    print("\n".join(out) if out else "canvas: no changes by the user since the last look")
+    return 0
 
 
 def main(argv):
     if len(argv) < 3:
         sys.exit(__doc__)
+    note = None
+    if "--note" in argv[3:]:
+        k = argv.index("--note", 3)
+        if k + 1 >= len(argv):
+            sys.exit("tracker: --note needs a text")
+        note, argv = argv[k + 1], argv[:k] + argv[k + 2:]
     cmd, path = argv[1], Path(argv[2])
     if cmd == "skip" and len(argv) == 4:
         cmd, argv = "set", [*argv[:3], argv[3], "skipped"]
+    if cmd == "box" and len(argv) >= 5:
+        return edit_box(path, argv[3], argv[4:])
+    if cmd == "log" and len(argv) == 3:
+        return new_log(path)
     lines = path.read_text().split("\n")
     head, end = table_span(lines)
 
@@ -163,10 +285,7 @@ def main(argv):
         lines.insert(end, row(item, what, status, argv[6] if len(argv) == 7 else "-"))
         group_rows(lines, head, end + 1)
     elif cmd == "note" and len(argv) == 4:
-        while lines and lines[-1] == "":
-            lines.pop()
-        lines.append(f"- {argv[3]}")
-        lines.append("")
+        note = argv[3]
     elif cmd == "check" and len(argv) == 3:
         found = problems(lines)
         print("\n".join(found) if found else "tracker: ok")
@@ -177,9 +296,16 @@ def main(argv):
     else:
         sys.exit(__doc__)
 
+    if note is not None:
+        while lines and lines[-1] == "":
+            lines.pop()
+        lines.append(f"- {note}" if cmd == "note" else f"- {argv[3]}: {note}")
+        lines.append("")
     path.write_text("\n".join(lines))
     if cmd in ("set", "add"):
-        sync_board(path, lines, moved=argv[3])
+        sync_board(path, lines, moved=argv[3], note=note)
+    elif cmd == "note":
+        note_to_box(path, note)
     found = problems(lines)
     if found:
         print("\n".join(found), file=sys.stderr)

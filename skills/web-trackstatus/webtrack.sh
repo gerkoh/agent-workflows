@@ -3,12 +3,14 @@
 #
 #   webtrack.sh open  <tracker.md> [title]   start (or reuse) the server; prints the URL
 #   webtrack.sh close <tracker.md>           stop the server this script started
-#   webtrack.sh set   <tracker.md> <item> <status> [ref]       change one row, found by item id
-#   webtrack.sh skip  <tracker.md> <item>                       set <item> skipped
-#   webtrack.sh add   <tracker.md> <item> <what> <status> [ref] add a row at the end of the table
-#   webtrack.sh note  <tracker.md> <text>                       add a line under Notes
-#   webtrack.sh check <tracker.md>                              report rows the page cannot show
-#   webtrack.sh sync  <tracker.md>                              rebuild the canvas status board from the table
+#   webtrack.sh set   <tracker.md> <item> <status> [ref] [--note <text>]  change one row, found by item id
+#   webtrack.sh skip  <tracker.md> <item> [--note <text>]               set <item> skipped
+#   webtrack.sh add   <tracker.md> <item> <what> <status> [ref] [--note <text>]  add a row
+#   webtrack.sh note  <tracker.md> <text>                  add a line under Notes ("C: ..." also into box C)
+#   webtrack.sh box   <tracker.md> <id> key=value ...      edit one canvas box (key+=value appends)
+#   webtrack.sh log   <tracker.md>                         what the user changed on the canvas since last time
+#   webtrack.sh check <tracker.md>                         report rows the page cannot show
+#   webtrack.sh sync  <tracker.md>                         rebuild the canvas status board from the table
 #
 # set, skip and add keep the table grouped by status and move the row's box on the
 # canvas status board to its new column (see tracker_edit.py).
@@ -22,7 +24,7 @@ die() { echo "webtrack: $*" >&2; exit 1; }
 abspath() { python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"; }  # absolute path even if it does not exist yet; works on macOS and Linux
 
 cmd=${1:-}; file=${2:-}
-[[ -n "$cmd" && -n "$file" ]] || die "usage: webtrack.sh open|close|set|skip|add|note|check|sync <tracker.md> ..."
+[[ -n "$cmd" && -n "$file" ]] || die "usage: webtrack.sh open|close|set|skip|add|note|box|log|check|sync <tracker.md> ..."
 file=$(abspath "$file")
 state="$file.web"
 here=$(dirname "$(abspath "$0")")
@@ -35,7 +37,7 @@ alive() {
 }
 
 case "$cmd" in
-set|skip|add|note|check|sync)
+set|skip|add|note|box|log|check|sync)
     exec python3 "$here/tracker_edit.py" "$cmd" "$file" "${@:3}"
     ;;
 open)
@@ -83,6 +85,6 @@ close)
     rm -f "$state"
     ;;
 *)
-    die "unknown command '$cmd' (open|close|set|skip|add|note|check|sync)"
+    die "unknown command '$cmd' (open|close|set|skip|add|note|box|log|check|sync)"
     ;;
 esac

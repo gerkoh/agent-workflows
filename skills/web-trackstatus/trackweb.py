@@ -160,6 +160,7 @@ def make_handler(tracker: Path, canvas: Path):
                 except FileNotFoundError:
                     return None  # editors may briefly replace the file
 
+            idle = 0
             try:
                 while True:
                     sent = False
@@ -178,8 +179,10 @@ def make_handler(tracker: Path, canvas: Path):
                                 msg["error"] = f"{p.name}: {e}"
                         self.wfile.write(f"data: {json.dumps(msg)}\n\n".encode())
                         sent = True
-                    if not sent:
-                        self.wfile.write(b": ping\n\n")  # detects a closed tab
+                    idle = 0 if sent else idle + 1
+                    if idle >= 30:                       # every 15 s: detects a closed tab
+                        self.wfile.write(b": ping\n\n")
+                        idle = 0
                     self.wfile.flush()
                     time.sleep(0.5)
             except (BrokenPipeError, ConnectionResetError):
