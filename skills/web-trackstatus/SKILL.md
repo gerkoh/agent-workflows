@@ -1,13 +1,13 @@
 ---
 name: web-trackstatus
-description: 'Use when the user invokes /web-trackstatus, when /handhold or /orchestrator needs its status tracker, or when the user asks to "track the status", "show progress in the browser", "open the tracker page", wants screenshots or videos as evidence next to a status table, or wants a shared canvas or diagram they and the agent can both edit live. Also when they ask to see the tracker on their phone (opt-in mirror to a private claude.ai Artifact). Optional arg: tracker file path and/or the items to track.'
+description: 'Use when the user invokes /web-trackstatus, when /handhold or /orchestrator needs its status tracker, or when the user asks to "track the status", "show progress in the browser", "open the tracker page", wants screenshots or videos as evidence next to a status table, or wants a kanban board of the tracker or a shared diagram they and the agent can both edit live. Also when they ask to see the tracker on their phone (opt-in mirror to a private claude.ai Artifact). Optional arg: tracker file path and/or the items to track.'
 ---
 
 # Web Track Status
 
 `<skill-dir>` below is the folder holding this SKILL.md (the plugin, `npx skills` and Pi all install it in different places). The scripts run on macOS and Linux and need only `bash` and `python3`.
 
-A status table, with screenshots and videos, on a local web page the user keeps open while you work. It also has a **Canvas** tab: boxes and arrows on an infinite canvas that you and the user both edit. The page updates by itself within about a second of a file changing; nothing is ever sent to the page.
+A status table, with screenshots and videos, on a local web page the user keeps open while you work. It also has a **Canvas** tab that you and the user both edit: a kanban board of the tracker's rows, plus any diagrams that help explain the work. The page updates by itself within about a second of a file changing; nothing is ever sent to the page.
 
 Files, all in one folder:
 
@@ -51,30 +51,37 @@ Notes
 
 ## Keep it current
 
-Update the tracker at each status change, before telling the user about it:
+Update the tracker at each status change, before telling the user about it. The canvas status board (below) follows in the same step: the tracker and the canvas must never disagree.
 
-| Event | Change |
-|---|---|
-| Start an item | `in progress` |
-| Item committed, ready for the user | `AWAITING REVIEW` + hash in `Ref` + a Notes line with the evidence (and a screenshot if the change is visible) |
-| User approves | `done` |
-| User asks for changes | `in progress`; the follow-up commit's hash goes in `Ref` |
-| Plan changes | Reword, add or mark `skipped` rows so the table matches the plan |
+| Event | Tracker | And the row's canvas box |
+|---|---|---|
+| Start an item | `in progress` | moves to In progress (the script does it) |
+| Item committed, ready for the user | `AWAITING REVIEW` + hash in `Ref` + a Notes line with the evidence (and a screenshot if the change is visible) | moves to Awaiting review; the evidence in `details` |
+| User approves | `done` | moves to Done |
+| User asks for changes | `in progress`; the follow-up commit's hash goes in `Ref` | moves back to In progress |
+| Plan changes | Reword, add or `skip` rows so the table matches the plan | title, summary and details to match; a skipped row's box moves to Dropped |
+| A finding, test result or recommendation ("drop this") | a Notes line | in the box's `details` (and `summary` if it changes the point) |
 
 Change rows with the script, never by search-and-replace on row text:
 
 ```bash
 <skill-dir>/webtrack.sh set   <tracker.md> C "AWAITING REVIEW" 4a4fafb
+<skill-dir>/webtrack.sh skip  <tracker.md> D
 <skill-dir>/webtrack.sh add   <tracker.md> J "Enter between brackets indents 4 spaces" "in progress"
 <skill-dir>/webtrack.sh note  <tracker.md> "C: :w formats x=[1,2] to x = [1, 2]"
 <skill-dir>/webtrack.sh check <tracker.md>
+<skill-dir>/webtrack.sh sync  <tracker.md>
 ```
 
-`set` finds the row by its Item cell and keeps its other cells; `add` inserts directly after the last table row. A blank line ends a markdown table, so a row written after one shows as plain text, and a replace that matches the wrong text silently leaves a stale status. `set`, `add` and `note` report any such problem; run `check` after editing the file by hand. To rewrite the table wholesale, write the whole file from the current state.
+`set` finds the row by its Item cell and keeps its other cells; `skip` is `set <item> skipped`; `add` inserts inside the table. Rows stay grouped by status in flow order (to do, in progress, awaiting review, done, skipped), and a row that changes status goes to the end of its group. A blank line ends a markdown table, so a row written after one shows as plain text, and a replace that matches the wrong text silently leaves a stale status. `set`, `add` and `note` report any such problem; after editing the file by hand, run `check`, then `sync`. To rewrite the table wholesale, write the whole file from the current state, then `sync`.
 
 ## Canvas
 
-Use it when a picture explains the work better than a table: how parts of a system connect, the flow a change touches, or the plan's chunks and their order. Use it when the user asks for it too. Skip it otherwise.
+The canvas supports the tracker. It always holds a **status board**, a kanban of the tracker, and may hold supporting diagrams.
+
+**Status board (always).** One box per tracker row, with the row's item as its `id`, in one column per status under a header box: To do (`proposed`, `todo`) → In progress → Awaiting review → Done, and Dropped (`skipped`) at the side. `open`, `set`, `skip`, `add` and `sync` keep it in step with the table: they add missing boxes and headers, and move a box whose status changed to the end of its new column, where the page stacks it under the header with no overlaps. Your part is the words: when a row is reworded, re-scoped or gets a finding, update its box's `title`, `summary` and `details`.
+
+**Supporting diagrams (when they help).** When the user asks you to explain something technical, or a drawing would explain it better than words (how parts of a system connect, the flow a change touches, a comparison), add boxes and arrows for it beside the board. Give them ids that are not row items, leave out `column`, and give every box of one diagram the same `section`, a short label such as `"Workflow 1: a tool call"`. The page draws a dashed frame around each section and around the board ("Tracker"), and lays the sections out top to bottom, left of the board.
 
 ```json
 {"nodes": [{"id": "api", "title": "presign()", "kind": "API", "summary": "one line",
@@ -82,7 +89,7 @@ Use it when a picture explains the work better than a table: how parts of a syst
  "edges": [{"id": "e1", "from": "api", "to": "s3", "label": "PUT"}]}
 ```
 
-Only `id` is required. Leave out `x`/`y` on new boxes and the page lays them out; keep the user's `x`/`y` as they are. `kind` sets the box's colour; `status` uses the tracker's words.
+Only `id` is required. Leave out `x`/`y` on new boxes and the page lays them out; keep the user's `x`/`y` as they are. `kind` sets the box's colour (the board uses the column's name); `status` uses the tracker's words. `column` names the header box a box stacks under; `section` names the diagram a box belongs to.
 
 The user edits the same file from the page, so:
 - **Read the canvas file right before each edit**, and change only what you mean to change. Never rewrite it from memory.
@@ -103,6 +110,10 @@ Leave the server running. Stop it only when the user asks:
 | Mistake | Instead |
 |---|---|
 | Telling the user before updating the tracker | Update the file first; the page follows. |
+| Updating the tracker but not the canvas | Update both, every time: the row and its box. Use `webtrack.sh`, then fix the box's words. |
+| Marking an item skipped but leaving it among the to-dos | `webtrack.sh skip`: the row goes to the bottom of the table and its box to Dropped. |
+| A canvas with diagrams but no status board | The board is always there; run `webtrack.sh sync`. |
+| Diagram boxes without a `section` | Give each diagram's boxes one `section`, so it gets its own labelled frame. |
 | Patching rows with sed or string replace | `webtrack.sh set` / `add`; then `check`. |
 | Adding a row after the blank line below the table | `webtrack.sh add` puts it inside the table. |
 | Linking a screenshot outside the tracker's folder | Copy it into `shots/` beside the tracker. |

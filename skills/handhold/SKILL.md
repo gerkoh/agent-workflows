@@ -30,7 +30,7 @@ Then:
 - If the argument gives a tracker or plan file, load its items. Otherwise write a tracker with the title, the branch and one row: `-  | Requirements and plan being drafted | in progress`.
 - This overrides the tracker skill's "items from the agreed plan": the tracker opens before any plan exists, and the rows follow the plan as it forms (§2).
 - Tell the user the URL (or pane id) in one line, then carry on with §1.
-- With web-trackstatus: add a screenshot or short video to the Notes when a chunk changes something visible, and use the canvas when a diagram would explain the change better than words.
+- With web-trackstatus: add a screenshot or short video to the Notes when a chunk changes something visible, and add a diagram to the canvas, beside its status board, when the user asks for an explanation or a drawing would explain the change better than words.
 
 ## 1. Requirements
 
@@ -59,6 +59,8 @@ Start work only when the user says go. On go, switch every agreed chunk from `pr
 ## 3. Keep the tracker current
 
 The tracker is already open from §0. Update the tracker at every status change, before telling the user. Statuses: `proposed` / `todo` / `in progress` / `AWAITING REVIEW` / `done` / `skipped`.
+
+With web-trackstatus, the canvas holds a status board of the tracker, one box per chunk. Every plan or status change updates the chunk's box in the same step, before replying: a row added, reworded, skipped or re-scoped, a finding or test result, a recommendation such as "drop this". `webtrack.sh set`, `skip` and `add` move the box to its status column and keep the table grouped by status; you update its title, summary and details.
 
 ## 4. Each chunk
 
@@ -119,6 +121,8 @@ When asked how the work will be tested end to end: local checks you run (no live
 | "I'll open the tracker once the plan is agreed" | Open it on invocation (§0). |
 | "The user mentioned Herdr, so the tracker goes in a pane" | Web, unless they asked for the tracker in a pane. |
 | Tracker shows an old plan or old status | Update it before replying. |
+| Updating the tracker but not the canvas | Update both, every time: the row and its box. |
+| Marking a chunk skipped but leaving it among the to-dos | `webtrack.sh skip`: bottom of the table, Dropped on the canvas. |
 | "Tests passed, skip the diff read" | Read the diff anyway. |
 | Calling a failure pre-existing without a baseline run | Run the same suite on clean `main`. |
 | About to push, merge, release or deploy | Ask first. |

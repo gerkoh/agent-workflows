@@ -76,6 +76,39 @@ describe("skill scripts", () => {
     await expect(fetch(url)).rejects.toThrow();
   });
 
+  it("tracker set, skip and add keep the table grouped by status and the canvas board in step", async () => {
+    const dir = await sandbox();
+    const tracker = join(dir, "plan-tracker.md");
+    const canvasPath = join(dir, "plan-tracker.canvas.json");
+    await writeFile(tracker, "Plan\n\n| Item | What | Status | Ref |\n|---|---|---|---|\n"
+      + "| A | one | todo | - |\n| B | two | todo | - |\n| C | three | todo | - |\n\nNotes\n", "utf8");
+    const diagram = { id: "api", title: "presign()", x: 5, y: 7 };
+    await writeFile(canvasPath, JSON.stringify({ nodes: [diagram], edges: [] }), "utf8");
+    const script = join(repoRoot, "skills", "web-trackstatus", "webtrack.sh");
+    const items = async () => (await readFile(tracker, "utf8")).match(/^\| [A-Z] \|.*$/gm)!.map((r) => r.slice(2, 3) + ":" + r.split("|")[3].trim());
+    const nodes = async () => JSON.parse(await readFile(canvasPath, "utf8")).nodes as Array<Record<string, unknown>>;
+
+    await run("bash", [script, "sync", tracker]);
+    const synced = await nodes();
+    expect(synced[0]).toEqual(diagram);                                  // diagrams are left alone
+    expect(synced.filter((n) => String(n.id).startsWith("col-")).map((n) => n.title))
+      .toEqual(["To do", "In progress", "Awaiting review", "Done", "Dropped"]);
+    expect(synced.find((n) => n.id === "A")).toMatchObject({ title: "A. one", column: "col-todo", status: "todo" });
+
+    await writeFile(canvasPath, JSON.stringify({ nodes: (await nodes()).map((n) => (n.id === "A" ? { ...n, x: 1, y: 2 } : n)), edges: [] }));
+    const done = await run("bash", [script, "set", tracker, "A", "done", "abc123"]);
+    expect(done.stdout).toContain("box 'A' is in 'Done'");
+    const a = (await nodes()).find((n) => n.id === "A")!;
+    expect(a).toMatchObject({ column: "col-done", status: "done", kind: "Done" });
+    expect(a.x).toBeUndefined();                                         // the page stacks it under Done
+
+    await run("bash", [script, "skip", tracker, "B"]);
+    await run("bash", [script, "add", tracker, "D", "four", "in progress"]);
+    expect(await items()).toEqual(["C:todo", "D:in progress", "A:done", "B:skipped"]);
+    expect((await nodes()).find((n) => n.id === "B")).toMatchObject({ column: "col-dropped", kind: "Dropped" });
+    expect((await run("bash", [script, "check", tracker])).stdout).toContain("tracker: ok");
+  });
+
   it("status line renders context, cache time and usage", async () => {
     const now = Math.floor(Date.now() / 1000);
     const input = JSON.stringify({

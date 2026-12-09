@@ -4,9 +4,14 @@
 #   webtrack.sh open  <tracker.md> [title]   start (or reuse) the server; prints the URL
 #   webtrack.sh close <tracker.md>           stop the server this script started
 #   webtrack.sh set   <tracker.md> <item> <status> [ref]       change one row, found by item id
+#   webtrack.sh skip  <tracker.md> <item>                       set <item> skipped
 #   webtrack.sh add   <tracker.md> <item> <what> <status> [ref] add a row at the end of the table
 #   webtrack.sh note  <tracker.md> <text>                       add a line under Notes
 #   webtrack.sh check <tracker.md>                              report rows the page cannot show
+#   webtrack.sh sync  <tracker.md>                              rebuild the canvas status board from the table
+#
+# set, skip and add keep the table grouped by status and move the row's box on the
+# canvas status board to its new column (see tracker_edit.py).
 #
 # The server (trackweb.py) runs detached, so it outlives the agent's shell. Its pid
 # and port are remembered in <tracker.md>.web, so a second `open` reuses it.
@@ -17,7 +22,7 @@ die() { echo "webtrack: $*" >&2; exit 1; }
 abspath() { python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"; }  # absolute path even if it does not exist yet; works on macOS and Linux
 
 cmd=${1:-}; file=${2:-}
-[[ -n "$cmd" && -n "$file" ]] || die "usage: webtrack.sh open|close|set|add|note|check <tracker.md> ..."
+[[ -n "$cmd" && -n "$file" ]] || die "usage: webtrack.sh open|close|set|skip|add|note|check|sync <tracker.md> ..."
 file=$(abspath "$file")
 state="$file.web"
 here=$(dirname "$(abspath "$0")")
@@ -30,7 +35,7 @@ alive() {
 }
 
 case "$cmd" in
-set|add|note|check)
+set|skip|add|note|check|sync)
     exec python3 "$here/tracker_edit.py" "$cmd" "$file" "${@:3}"
     ;;
 open)
@@ -41,6 +46,7 @@ open)
             "$title" >"$file"
     fi
     if alive; then
+        python3 "$here/tracker_edit.py" sync "$file" || true
         echo "http://localhost:$port/"
         exit 0
     fi
@@ -58,6 +64,7 @@ open)
     port=${url#http://localhost:}; port=${port%/}
     pid=$(sed -E 's/.*pid: ([0-9]+).*/\1/' <<<"$line")
     echo "$pid $port" >"$state"
+    python3 "$here/tracker_edit.py" sync "$file" || true   # the status board, now the server made the canvas
     if [[ -z "${NO_BROWSER:-}" ]]; then
         if grep -qi microsoft /proc/version 2>/dev/null; then
             explorer.exe "$url" >/dev/null 2>&1 || true   # WSL: Windows default browser
@@ -76,6 +83,6 @@ close)
     rm -f "$state"
     ;;
 *)
-    die "unknown command '$cmd' (open|close|set|add|note|check)"
+    die "unknown command '$cmd' (open|close|set|skip|add|note|check|sync)"
     ;;
 esac

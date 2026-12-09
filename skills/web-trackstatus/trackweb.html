@@ -46,6 +46,9 @@ pre { padding:10px; overflow:auto; }
   user-select:none; -webkit-user-select:none; }
 #canvas-view.panning { cursor:grabbing; }
 #world { position:absolute; left:0; top:0; transform-origin:0 0; }
+.frame { position:absolute; border:2px dashed var(--line); border-radius:12px; pointer-events:none; }
+.frame span { position:absolute; left:14px; top:-14px; background:var(--bg); padding:0 6px; color:var(--muted);
+  font:600 18px ui-sans-serif, system-ui, sans-serif; white-space:nowrap; }
 #edges { position:absolute; left:0; top:0; width:1px; height:1px; overflow:visible; }
 #edges path.line { fill:none; stroke:var(--muted); stroke-width:1.5; }
 #edges path.hit { fill:none; stroke:transparent; stroke-width:12; cursor:pointer; }
@@ -98,7 +101,7 @@ pre { padding:10px; overflow:auto; }
     <button id="fit">Fit</button><button id="expand">Expand all</button>
     <button id="relayout">Reset layout</button><button id="add">Add box</button><button id="full">Full screen</button>
   </div>
-  <div id="world"><svg id="edges"></svg><div id="labels"></div></div>
+  <div id="world"><div id="frames"></div><svg id="edges"></svg><div id="labels"></div></div>
   <div class="hints"><span>Drag background to pan</span><span>Two-finger scroll to pan, pinch to zoom</span>
     <span>Click a box to select and trace it</span><span>Double-click a box to edit, empty space to add</span>
     <span>Drag the right dot onto a box to connect</span><span>Select a box or arrow, then Delete</span></div>
@@ -182,7 +185,7 @@ function flashRow(node) {
 document.addEventListener('animationend', e => e.target.classList.remove('changed'));
 
 // ---------- Canvas state ----------
-const cv = $('#canvas-view'), world = $('#world'), svg = $('#edges'), labels = $('#labels');
+const cv = $('#canvas-view'), world = $('#world'), svg = $('#edges'), labels = $('#labels'), frames = $('#frames');
 let canvas = { nodes: [], edges: [] };
 const els = new Map();                     // node id -> element
 const view = Object.assign({ s: 1, x: 40, y: 60, loaded: false }, store.get('tw-view') || {});
@@ -249,7 +252,7 @@ $('#expand').onclick = () => {
   store.set('tw-expanded', [...expanded]); renderCanvas();
 };
 $('#relayout').onclick = () => {
-  const pos = autoLayout(canvas.nodes.map(n => n.id));
+  const pos = autoLayout(canvas.nodes.map(n => n.id), {});
   canvas.nodes.forEach(n => { [n.x, n.y] = pos[n.id]; });
   renderCanvas(); fit(); op({ op: 'layout', positions: pos });
 };
@@ -257,11 +260,22 @@ $('#add').onclick = () => { const [x, y] = toWorld(cv.getBoundingClientRect().le
                                                     cv.getBoundingClientRect().top + cv.clientHeight / 2 - 40 * view.s);
                             addNode(x, y); };
 
-// Columns by longest path from the sources, ignoring arrows that close a loop
-// (e.g. a status message sent back to the start); rows in file order.
-function autoLayout(ids) {
+// Places the boxes in ids; known holds [x, y] of boxes that keep their place.
+// A box whose "column" names another box (a header such as "To do" or "Dropped")
+// stacks under that header, in file order; each header gets a column of its own,
+// right of everything else: that is the status board. The rest are diagrams, one
+// per "section", stacked top to bottom; in each, columns by longest path from the
+// sources, ignoring arrows that close a loop (e.g. a status message sent back to
+// the start), rows in file order. Rows are spaced by the tallest box, so none overlap.
+const GAP = 30, COLW = 330, SECTION_GAP = 110, boxH = id => els.get(id)?.offsetHeight || 120;
+const sectionOf = n => n.section || '';
+function autoLayout(ids, known) {
+  const byId = new Map(canvas.nodes.map(n => [n.id, n]));
+  const inCol = n => n.column && n.column !== n.id && byId.has(n.column);
+  const heads = new Set(canvas.nodes.filter(h => canvas.nodes.some(n => inCol(n) && n.column === h.id)).map(h => h.id));
+  const graph = canvas.nodes.filter(n => !inCol(n) && !heads.has(n.id));
   const out = {}, ins = {}, depth = {}, onPath = new Set();
-  canvas.nodes.forEach(n => { out[n.id] = []; ins[n.id] = 0; });
+  graph.forEach(n => { out[n.id] = []; ins[n.id] = 0; });
   canvas.edges.forEach(e => { if (e.from in out && e.to in out && e.from !== e.to) { out[e.from].push(e.to); ins[e.to]++; } });
   const visit = (id, d) => {
     if (onPath.has(id) || depth[id] >= d) return;           // loop-closing arrow, or already deeper
@@ -269,11 +283,32 @@ function autoLayout(ids) {
     out[id].forEach(t => visit(t, d + 1));
     onPath.delete(id);
   };
-  canvas.nodes.filter(n => !ins[n.id]).forEach(n => visit(n.id, 0));   // start from the sources
-  canvas.nodes.forEach(n => depth[n.id] === undefined && visit(n.id, 0)); // then anything left (pure loops)
-  const rows = {}, pos = {};
-  canvas.nodes.forEach(n => { const c = depth[n.id]; rows[c] = (rows[c] || 0) + 1;
-    if (ids.includes(n.id)) pos[n.id] = [c * 330, (rows[c] - 1) * 170]; });
+  graph.filter(n => !ins[n.id]).forEach(n => visit(n.id, 0));   // start from the sources
+  graph.forEach(n => depth[n.id] === undefined && visit(n.id, 0)); // then anything left (pure loops)
+  const pos = {};
+  let top = 0;
+  for (const sec of [...new Set(graph.map(sectionOf))]) {
+    const part = graph.filter(n => sectionOf(n) === sec), rows = {};
+    const pitch = Math.max(...part.map(n => boxH(n.id))) + GAP;
+    part.forEach(n => { const c = depth[n.id]; rows[c] = (rows[c] || 0) + 1;
+      if (ids.includes(n.id)) pos[n.id] = [c * COLW, top + (rows[c] - 1) * pitch]; });
+    top += Math.max(...Object.values(rows)) * pitch - GAP + SECTION_GAP;
+  }
+  const at = id => known[id] || pos[id];
+  let boardStarted = [...heads].some(h => known[h]);
+  for (const h of heads) {
+    if (!at(h)) {                                  // a new header: a column right of everything placed
+      const placed = canvas.nodes.map(n => at(n.id)).filter(Boolean);
+      pos[h] = [placed.length ? Math.max(...placed.map(p => p[0])) + COLW + (boardStarted ? 0 : SECTION_GAP) : 0,
+                placed.length ? Math.min(...placed.map(p => p[1])) : 0];
+    }
+    boardStarted = true;
+    let [x, y] = at(h); y += boxH(h) + GAP;
+    for (const n of canvas.nodes.filter(n => n.column === h)) {
+      if (ids.includes(n.id)) { pos[n.id] = [x, y]; y += boxH(n.id) + GAP; }
+      else if (known[n.id]) y = Math.max(y, known[n.id][1] + boxH(n.id) + GAP);
+    }
+  }
   return pos;
 }
 
@@ -289,8 +324,6 @@ function nodeHTML(n) {
 }
 function renderCanvas() {
   if (cv.hidden) return;
-  const missing = canvas.nodes.filter(n => n.x == null || n.y == null).map(n => n.id);
-  const auto = missing.length ? autoLayout(missing) : {};
   const seen = new Set();
   for (const n of canvas.nodes) {
     seen.add(n.id);
@@ -309,11 +342,20 @@ function renderCanvas() {
       if (d) { decorate(d); d.querySelectorAll('video').forEach(v => vids.has(v.getAttribute('src')) && v.replaceWith(vids.get(v.getAttribute('src')))); }
       if (changedByOther && !firstCanvas) { el.classList.remove('changed'); void el.offsetWidth; el.classList.add('changed'); }
     }
-    if (drag?.id === n.id) { n._x = drag.nx; n._y = drag.ny; }
-    else { [n._x, n._y] = n.x != null && n.y != null ? [n.x, n.y] : auto[n.id]; }
-    el.style.left = n._x + 'px'; el.style.top = n._y + 'px';
   }
   for (const [id, el] of els) if (!seen.has(id)) { el.remove(); els.delete(id); }
+  // Place boxes after filling them, so the layout can use their real heights.
+  const known = {}, missing = [];
+  for (const n of canvas.nodes) {
+    if (drag?.id === n.id) known[n.id] = [drag.nx, drag.ny];
+    else if (n.x != null && n.y != null) known[n.id] = [n.x, n.y];
+    else missing.push(n.id);
+  }
+  const auto = missing.length ? autoLayout(missing, known) : {};
+  for (const n of canvas.nodes) {
+    [n._x, n._y] = known[n.id] || auto[n.id];
+    const el = els.get(n.id); el.style.left = n._x + 'px'; el.style.top = n._y + 'px';
+  }
   drawEdges();
   firstCanvas = false;
   if (!view.loaded && canvas.nodes.length) fit();           // first visit: frame everything
@@ -346,7 +388,24 @@ function traceSet() {   // everything upstream and downstream of the traced box
   }
   return { nodes, edges };
 }
+// A dashed frame around each big section: the status board ("Tracker") and each
+// diagram's "section". Boxes with neither get no frame.
+function drawFrames() {
+  const heads = new Set(canvas.nodes.filter(n => n.column).map(n => n.column)), groups = new Map();
+  for (const n of canvas.nodes) {
+    const el = els.get(n.id); if (!el || n._x == null) continue;
+    const name = heads.has(n.id) || heads.has(n.column) ? 'Tracker' : n.section; if (!name) continue;
+    const b = groups.get(name) || [1e9, 1e9, -1e9, -1e9];
+    groups.set(name, [Math.min(b[0], n._x), Math.min(b[1], n._y),
+                      Math.max(b[2], n._x + el.offsetWidth), Math.max(b[3], n._y + el.offsetHeight)]);
+  }
+  const pad = 28;
+  frames.innerHTML = [...groups].map(([name, [x0, y0, x1, y1]]) =>
+    `<div class="frame" style="left:${x0 - pad}px;top:${y0 - pad}px;width:${x1 - x0 + pad * 2}px;height:${y1 - y0 + pad * 2}px">`
+    + `<span>${esc(name)}</span></div>`).join('');
+}
 function drawEdges() {
+  drawFrames();
   const ts = traceSet();
   let paths = '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
     + '<path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>';
