@@ -42,7 +42,8 @@ pre { padding:10px; overflow:auto; }
 
 /* Canvas */
 #canvas-view { position:relative; overflow:hidden; background:var(--bg);
-  background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px); touch-action:none; cursor:grab; }
+  background-image: radial-gradient(var(--grid) 1.2px, transparent 1.2px); touch-action:none; cursor:grab;
+  user-select:none; -webkit-user-select:none; }
 #canvas-view.panning { cursor:grabbing; }
 #world { position:absolute; left:0; top:0; transform-origin:0 0; }
 #edges { position:absolute; left:0; top:0; width:1px; height:1px; overflow:visible; }
@@ -66,11 +67,11 @@ pre { padding:10px; overflow:auto; }
 .node .badge { font-weight:600; }
 .node button.det { background:none; border:0; padding:0; color:var(--k); font:inherit; cursor:pointer; }
 .node .details { margin-top:6px; border-top:1px solid var(--line); padding-top:6px; font-size:13px; cursor:auto;
-  user-select:text; }
+  user-select:text; -webkit-user-select:text; }
 .node .details img, .node .details video { max-height:none; }
 .node .handle { position:absolute; right:-7px; top:50%; width:12px; height:12px; margin-top:-6px; border-radius:50%;
   background:var(--card); border:2px solid var(--k); cursor:crosshair; }
-.node form { display:grid; gap:4px; cursor:auto; }
+.node form { display:grid; gap:4px; cursor:auto; user-select:text; -webkit-user-select:text; }
 .node form input, .node form textarea, .node form select { font:inherit; font-size:13px; width:100%;
   background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:4px; padding:3px 5px; }
 .node form textarea { min-height:90px; font-family:ui-monospace, monospace; font-size:12px; }
@@ -98,7 +99,7 @@ pre { padding:10px; overflow:auto; }
     <button id="relayout">Reset layout</button><button id="add">Add box</button><button id="full">Full screen</button>
   </div>
   <div id="world"><svg id="edges"></svg><div id="labels"></div></div>
-  <div class="hints"><span>Drag background to pan</span><span>Scroll or pinch to zoom</span>
+  <div class="hints"><span>Drag background to pan</span><span>Two-finger scroll to pan, pinch to zoom</span>
     <span>Click a box to select and trace it</span><span>Double-click a box to edit, empty space to add</span>
     <span>Drag the right dot onto a box to connect</span><span>Select a box or arrow, then Delete</span></div>
 </main>
@@ -212,11 +213,19 @@ function zoomAt(f, cx, cy) {
 }
 const toWorld = (cx, cy) => { const r = cv.getBoundingClientRect();
   return [(cx - r.left - view.x) / view.s, (cy - r.top - view.y) / view.s]; };
+// Trackpad: two-finger scroll pans, pinch zooms (the browser sends a pinch as
+// a wheel event with ctrlKey set). A mouse wheel pans too; hold Cmd or Ctrl to zoom.
 cv.addEventListener('wheel', e => {
   if (e.target.closest('form')) return;                      // let the editor's text box scroll
   e.preventDefault();
-  const r = cv.getBoundingClientRect();
-  zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? cv.clientHeight : 1;
+  const dx = e.deltaX * unit, dy = e.deltaY * unit;
+  if (e.ctrlKey || e.metaKey) {
+    const r = cv.getBoundingClientRect();
+    zoomAt(Math.exp(-dy * 0.01), e.clientX - r.left, e.clientY - r.top);
+  } else {
+    view.x -= dx; view.y -= dy; applyView();
+  }
 }, { passive: false });
 $('#zin').onclick = () => zoomAt(1.25, cv.clientWidth / 2, cv.clientHeight / 2);
 $('#zout').onclick = () => zoomAt(0.8, cv.clientWidth / 2, cv.clientHeight / 2);
