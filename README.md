@@ -2,6 +2,10 @@
 
 Skills, configs and workflows I use with [coding agents](#agents).
 
+[![handhold in a real run: the live tracker shows the next item, the agent works on it alone, stops for review, and the tracker marks it done once I approve](docs/media/handhold-demo.jpg)](docs/media/handhold-demo.mp4)
+
+*[`handhold`](./skills/handhold/SKILL.md) with the [`web-trackstatus`](./skills/web-trackstatus/SKILL.md) tracker in a real run: one item, worked alone, stopped for my review, then marked done. Click to play (41s).*
+
 ## Prerequisites
 
 | Tool | Used for |
