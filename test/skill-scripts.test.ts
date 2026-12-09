@@ -146,6 +146,20 @@ describe("skill scripts", () => {
     expect((await run("bash", [script, "log", tracker])).stdout).toContain("no changes by the user");
   });
 
+  it("tracker page loads its CDN libraries at package.json's major and sanitizes every markdown render", async () => {
+    // package.json lists the page's libraries so Dependabot watches them; this keeps
+    // the page's <script> tags on the same major when Dependabot moves one.
+    const page = await readFile(join(repoRoot, "skills", "web-trackstatus", "trackweb.html"), "utf8");
+    const dev = JSON.parse(await readFile(join(repoRoot, "package.json"), "utf8")).devDependencies;
+    for (const lib of ["marked", "dompurify"]) {
+      const major = String(dev[lib]).match(/\d+/)![0];
+      expect(page, `trackweb.html: load ${lib}@${major} from the CDN, to match package.json`)
+        .toMatch(new RegExp(`cdn\\.jsdelivr\\.net/npm/${lib}@${major}/`));
+    }
+    expect(page.match(/marked\.parse\(/g)).toHaveLength(1);
+    expect(page).toMatch(/DOMPurify\.sanitize\(marked\.parse\(/);
+  });
+
   it("status line renders context, cache time and usage", async () => {
     const now = Math.floor(Date.now() / 1000);
     const input = JSON.stringify({
