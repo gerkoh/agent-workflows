@@ -16,7 +16,7 @@ Optional argument: requirements, a plan file and/or a tracker path. Read them fi
 - **Worker model:** the one the user's instructions or memory name for workers (e.g. "orchestrator workers: sonnet"), set as `model` on every Agent call; otherwise the harness default. A model the user names for one task wins for that task. When a worker model is set, never use `subagent_type: "fork"` (forks ignore the model). `general-purpose` for work that edits or runs commands; `Explore` or `Plan` for read-only research.
 - **Per item: work > commit > explain > wait.** Do not start new items after explaining one until the user approves it. If the user approves a batch up front ("do 1, 2, 3"), run the batch, commit each item separately, then explain them together.
 - **Never push.** Merging, releasing, deploying, changing cloud state, deleting resources and sending messages need the user's explicit go-ahead, each time, and are never delegated without passing that go-ahead on by name.
-- **Always open a new branch for the work**, named as in "Branch and commit names" below unless the repo has its own convention, created from the branch the user is on. When one fix spans several repos, use **the same branch name in every repo**. Never commit on `main`.
+- **Always open a new branch for the work**, named per the repo's conventions (see "Commits and branches"), created from the branch the user is on. When one fix spans several repos, use **the same branch name in every repo**. Never commit on `main`.
 - Repo instructions and the user's memory win over this skill where they are stricter (e.g. a read-only repo, no live calls).
 
 ## 1. Requirements
@@ -94,29 +94,11 @@ Report failures honestly; never claim a check you did not see pass.
 
 ## Commits and branches
 
-- You commit, workers never do. One commit per chunk, after review; stage by explicit path (never `git add -A`); in a shared tree use `git commit -- <paths>`. Follow the repo's attribution and pre-commit rules, name the commit as below, and confirm the commit landed before updating the tracker.
+- You commit, workers never do. One commit per chunk, after review; stage by explicit path (never `git add -A`); in a shared tree use `git commit -- <paths>`. Follow the repo's naming, attribution and pre-commit rules, and confirm the commit landed before updating the tracker.
 - Parallel workers on the same repo: give each `isolation: "worktree"`, or keep their files disjoint and run them one after another.
 - You own every branch operation. When the user says go, create the work branch in each repo the plan touches (same name everywhere; name it in the plan table). All of the work's commits go there; merge a worker worktree's verified commit back with `git merge --ff-only`. Merging the work branch anywhere else needs the user's go-ahead.
 
-### Branch and commit names
-
-Use these unless the repo already has its own convention (check recent branches and `git log`); the repo's wins.
-
-**Branch: `<type>/<description>`** (Conventional Branch)
-- `type` is one of `feature/` (or `feat/`) new feature, `bugfix/` (or `fix/`) fix, `hotfix/` urgent fix, `release/` release prep, `chore/` non-code work such as dependencies or docs. Nothing else (no `docs/`, `refactor/`, `test/`); those go under `chore/` or the closest type. `ai/` or `claude/` instead only when the user or repo wants agent-made branches marked that way.
-- `description`: lowercase letters, digits, hyphens between words, and dots (mostly for versions). No uppercase, spaces, underscores or slashes; no doubled, leading or trailing hyphen or dot.
-- Short and specific; include the ticket number if there is one, lowercased: `feat/proj-123-csv-export`.
-- Examples: `feat/add-login-page`, `fix/header-overflow`, `hotfix/security-patch`, `release/v1.2.0`, `chore/upgrade-node-v20.11`. Wrong: `Feature/Add-Login`, `fix/header_bug`, `feat/new--login`.
-- `main`, `master` and `develop` take no prefix, and you never commit on them.
-
-**Commit: `<type>[(scope)][!]: <description>`** (Conventional Commits)
-- `type`: `feat` new feature, `fix` bug fix; also `docs`, `test`, `refactor`, `perf`, `style`, `build`, `ci`, `chore`, `revert`. Pick the one that says what the commit is for.
-- `scope` (optional): a noun for the part of the code, in parentheses: `fix(parser): …`.
-- `description`: straight after `: `, a short imperative summary, no full stop: `fix(api): retry requests that time out`.
-- Body (optional): one blank line after the description; why the change was made and what it affects.
-- Footers (optional): one blank line after the body, `Token: value`, tokens with `-` for spaces (`Refs: #123`, `Reviewed-by: …`), plus any attribution lines the repo or harness requires.
-- Breaking change: `!` before the colon (`feat(api)!: drop v1 endpoints`) and/or a `BREAKING CHANGE: <what breaks and what to do>` footer, uppercase. Any type can be breaking.
-- A branch has one type; its commits can mix types (`feat/csv-export` may hold `feat:`, `test:` and `docs:` commits).
+Names for branches and commits come from the repo's conventions: its `AGENTS.md`/`CLAUDE.md`, or else recent branches and `git log`. Don't make one up.
 
 ## Explaining a change
 
@@ -149,6 +131,6 @@ Plain words, short sentences. A code name only when the user must find it, in ba
 | Explanation full of code terms | Rewrite in the user's world with a before/after example. |
 | Tracker shows an old plan or status | Update it before replying. |
 | "The user mentioned Herdr, so the tracker goes in a pane" | Web, unless they asked for the tracker in a pane. |
-| Branch or commit name made up on the spot | Follow "Branch and commit names"; the repo's own convention wins. |
+| Branch or commit name made up on the spot | Follow the repo's conventions (`AGENTS.md`/`CLAUDE.md`, recent branches, `git log`). |
 | Worker failed twice on the same chunk | Stop and ask the user. |
 | "An outside review would help here" (user never asked) | Only when the user asks for it. |

@@ -14,7 +14,7 @@ Optional argument: requirements, a plan file and/or a tracker path. Read them fi
 - **No subagents.** Do the work yourself in this one thread; parallelism comes only from independent tool calls in one message. The one exception is an outside reviewer, and only when the user asks for one (below).
 - **Per item: work > commit > explain > wait.** Never start the next item in the same turn as explaining the current one.
 - **Never push.** Merging, releasing, deploying, deleting resources and sending messages need the user's explicit go-ahead, each time.
-- **Never commit on `main`.** If the user is on `main`, create a branch first (default `fix/<topic>` or `feat/<topic>`, unless the repo has its own convention).
+- **Never commit on `main`.** If the user is on `main`, create a branch first, named per the repo's conventions (its `AGENTS.md`/`CLAUDE.md`, or else recent branches).
 - Repo instructions and the user's memory win over this skill where they are stricter.
 
 ## 0. Open the tracker first
