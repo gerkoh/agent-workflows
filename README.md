@@ -41,6 +41,18 @@ The coding agents I use this with, and what this repo gives each one.
 - [Claude Code](https://claude.com/claude-code): [skills I use](#skills-i-use) and the [`orchestrator`](#claude-code) skill
 - [Pi](https://github.com/earendil-works/pi): [skills I use](#skills-i-use) and the [`command-gate`](#command-gate) extension
 
+## Base AGENTS.md
+
+[`instructions/AGENTS.md`](./instructions/AGENTS.md) is the base `AGENTS.md` I start every project with: my git conventions, distilled from [Conventional Branch 1.1.0](https://conventionalbranch.org/) and [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/). The `agent_init` function in my dotfiles' `.zshrc` copies it into the current directory, where Codex, Copilot and other agents that read `AGENTS.md` pick it up.
+
+`agent_init` copies from `~/.config/agents/AGENTS.md`, so link that to this repo once. It sits under `~/.config` rather than at `~/AGENTS.md` because some agents read every `AGENTS.md` above the working directory.
+
+```bash
+mkdir -p ~/.config/agents
+ln -s ~/github-projects/agent-workflows/instructions/AGENTS.md ~/.config/agents/AGENTS.md
+cd my-project && agent_init
+```
+
 ## Skills I use
 
 Skills I rely on, grouped by where they work: other people's and a few of my own. They are listed in [`manifests/global-skills.json`](./manifests/global-skills.json) and installed from their own repositories, so they stay up to date and keep their authors' licences.
