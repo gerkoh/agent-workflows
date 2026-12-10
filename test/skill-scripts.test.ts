@@ -147,8 +147,8 @@ describe("skill scripts", () => {
   });
 
   it("tracker page loads its CDN libraries at package.json's major and sanitizes every markdown render", async () => {
-    // package.json lists the page's libraries so Dependabot watches them; this keeps
-    // the page's <script> tags on the same major when Dependabot moves one.
+    // package.json lists the page's libraries so Renovate watches them; this keeps
+    // the page's <script> tags on the same major when Renovate moves one.
     const page = await readFile(join(repoRoot, "skills", "web-trackstatus", "trackweb.html"), "utf8");
     const dev = JSON.parse(await readFile(join(repoRoot, "package.json"), "utf8")).devDependencies;
     for (const lib of ["marked", "dompurify"]) {

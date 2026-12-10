@@ -1,0 +1,70 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Autopilot: every dependency, every update type (major included), merged once CI passes.",
+  "extends": [
+    "config:recommended"
+  ],
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
+  "rangeStrategy": "bump",
+  "automerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "automerge": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "automerge": true,
+    "schedule": [
+      "before 6am"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The tracker page loads marked and dompurify from jsDelivr by major version.",
+      "managerFilePatterns": [
+        "/^skills/web-trackstatus/trackweb\\.html$/"
+      ],
+      "matchStrings": [
+        "cdn\\.jsdelivr\\.net/npm/(?<depName>[a-z0-9-]+)@(?<currentValue>\\d+)/"
+      ],
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One PR for npm, package.json and the page's CDN tags together, so a new major of marked or dompurify moves both at once.",
+      "matchManagers": [
+        "npm",
+        "custom.regex"
+      ],
+      "groupName": "npm"
+    },
+    {
+      "description": "The CDN tags are a bare major: only change them when a new major comes out.",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "rangeStrategy": "replace"
+    },
+    {
+      "description": "One PR for GitHub Actions.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "engines.node is the floor users need, not something to chase.",
+      "matchDepTypes": [
+        "engines"
+      ],
+      "enabled": false
+    }
+  ]
+}
