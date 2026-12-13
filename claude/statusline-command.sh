@@ -4,6 +4,11 @@
 # wrapping it, so this script wraps itself: it measures the pane and starts a new line
 # before a piece would run past the edge. Needs jq. Works on macOS and Linux.
 input=$(cat)
+# A UTF-8 locale that is actually installed, so wc -m and ${var:0:n} count characters,
+# not bytes (en_US.UTF-8 is missing on many Linux/WSL boxes; C.utf8 is missing on older macOS).
+utf8=$(locale -a 2>/dev/null | grep -iE '^(c|en_us)\.utf-?8$' | head -1)
+utf8=${utf8:-C.UTF-8}
+
 field() { echo "$input" | jq -r "$1"; }
 
 # Pane width: Claude Code passes it as $COLUMNS (STATUSLINE_WIDTH overrides, for testing;
@@ -19,7 +24,7 @@ visible() {
   local plain extra
   plain=$(printf '%b' "$1" | sed $'s/\033\\[[0-9;]*m//g')
   extra=$(printf '%s' "$plain" | grep -o '[🧠🤖⚡❄]' | wc -l)
-  echo $(( $(printf '%s' "$plain" | LC_ALL=en_US.UTF-8 wc -m) + extra ))
+  echo $(( $(printf '%s' "$plain" | LC_ALL=$utf8 wc -m) + extra ))
 }
 
 # ~ for the home folder; a long path keeps only its last two folders.
@@ -116,7 +121,7 @@ for piece in "${pieces[@]}"; do
     plain=$(printf '%b' "$piece" | sed $'s/\033\\[[0-9;]*m//g')
     keep=$((width - 1))
     while :; do
-      piece="$(LC_ALL=en_US.UTF-8; printf '%s' "${plain:0:keep}")…"
+      piece="$(LC_ALL=$utf8; printf '%s' "${plain:0:keep}")…"
       w=$(visible "$piece")
       [ "$w" -le "$width" ] && break
       keep=$((keep - 1))   # emoji take two columns, so trim until it really fits
