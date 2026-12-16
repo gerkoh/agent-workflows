@@ -70,5 +70,11 @@
     "source": "gerkoh/agent-workflows",
     "install": "npx skills add gerkoh/agent-workflows --skill writing-bicep-modules",
     "role": "Clean, modular Azure Bicep that follows the plan docs and architecture diagram."
+  },
+  {
+    "name": "drawio",
+    "source": "gerkoh/agent-workflows",
+    "install": "npx skills add gerkoh/agent-workflows --skill drawio",
+    "role": "draw.io diagrams with one-way arrows, no overlaps, claims backed by the source, checked by a rendered preview."
   }
 ]

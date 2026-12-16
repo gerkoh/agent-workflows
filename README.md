@@ -73,6 +73,7 @@ Skills I rely on, grouped by where they work: other people's and a few of my own
 | [`incremental-simplify`](./skills/incremental-simplify/SKILL.md) | me | Cleans up code one small edit at a time, deleting what isn't needed and checking every comment's claim against a real measurement, so the result is code I can verify by reading. |
 | [`ipynb-explainer`](./skills/ipynb-explainer/SKILL.md) | me | Builds a Jupyter notebook that traces one claim step by step, so I can run it myself and see exactly where a value goes wrong. |
 | [`writing-bicep-modules`](./skills/writing-bicep-modules/SKILL.md) | me | Keeps Azure Bicep modules small, named from the plan docs, wired through outputs instead of hardcoded IDs, and on the latest stable API versions, checked with the Bicep linter. |
+| [`drawio`](./skills/drawio/SKILL.md) | me | Draws draw.io diagrams by my rules: one-way arrows from caller to callee, no overlapping lines or labels, only claims backed by the source, a fixed colour scheme, grid-aligned layout with stable ids, and an overlap check plus a rendered preview before handing over. |
 
 ```bash
 just install global-skills          # pick which to install
