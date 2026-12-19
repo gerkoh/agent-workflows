@@ -4,6 +4,10 @@
 
 Pull the trunk branch, then branch from it.
 
+## READMEs
+
+READMEs are for humans. Keep them brief and lead with the main points.
+
 ## Git conventions
 
 ### Branches
