@@ -225,6 +225,38 @@ describe("skill scripts", () => {
     expect(await render("200")).toHaveLength(2);
   });
 
+  it("status line copes with Windows paths and jq's CRLF line ends (Git Bash)", async () => {
+    // Stand-ins on PATH for what Git Bash has: a jq that ends lines with \r\n, and cygpath -m.
+    const bin = await mkdtemp(join(tmpdir(), "statusline-win-"));
+    const realJq = (await promisify(execFile)("bash", ["-c", "command -v jq"])).stdout.trim();
+    await writeFile(join(bin, "jq"), `#!/bin/bash\n"${realJq}" "$@" | sed $'s/$/\\r/'\n`, { mode: 0o755 });
+    await writeFile(
+      join(bin, "cygpath"),
+      '#!/bin/bash\np=${2//\\\\//}; case $p in /c/*) p="C:${p#/c}";; esac; echo "$p"\n',
+      { mode: 0o755 },
+    );
+    const input = JSON.stringify({
+      workspace: { current_dir: "C:\\Users\\me\\proj" },
+      model: { display_name: "Opus" },
+      context_window: { used_percentage: 42, total_input_tokens: 84000, context_window_size: 200000 },
+    });
+    const { USER: _user, ...env } = process.env;
+    const child = execFile("bash", [join(repoRoot, "claude", "statusline-command.sh")], {
+      env: { ...env, USERNAME: "me", HOME: "/c/Users/me", PATH: `${bin}:${process.env.PATH}`, COLUMNS: "200" },
+    });
+    child.stdin!.end(input);
+    let out = "";
+    let err = "";
+    child.stdout!.on("data", (d) => (out += d));
+    child.stderr!.on("data", (d) => (err += d));
+    await new Promise((r) => child.on("close", r));
+    const plain = out.replace(/\x1b\[[0-9;]*m/g, "");
+    expect(err).toBe("");
+    expect(plain).not.toContain("\r");
+    expect(plain).toMatch(/^me@[^:]+:~\/proj$/m);
+    expect(plain).toContain("84k/200k");
+  });
+
   it("Herdr-only scripts stop with a clear message outside Herdr", async () => {
     const env = { ...process.env, HERDR_ENV: "" };
     for (const [script, args] of [
